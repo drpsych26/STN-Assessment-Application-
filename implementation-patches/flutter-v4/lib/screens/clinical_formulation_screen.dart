@@ -107,6 +107,7 @@ class _ClinicalFormulationScreenState extends State<ClinicalFormulationScreen> {
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: _indication,
+                  isExpanded: true,
                   decoration: const InputDecoration(border: OutlineInputBorder()),
                   items: [
                     for (final entry in _indications.entries)
