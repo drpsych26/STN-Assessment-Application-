@@ -164,3 +164,17 @@ def test_client_history(setup, act):
     second = open_one(cid, severity="urgent_assessment").json()["id"]  # concern rose: new escalation
     history = client.get(f"/v1/safety-escalations/by-client/{cid}").json()
     assert [e["id"] for e in history] == [first, second]
+
+
+
+def test_acknowledgement_deadline_is_persisted_when_opened(setup, monkeypatch):
+    """Later configuration changes must not rewrite an existing escalation deadline."""
+    cid, _ = setup
+    monkeypatch.setenv("STN_SAFETY_ACK_MINUTES", "urgent_assessment=37")
+    opened = open_one(cid, severity="urgent_assessment").json()
+    original_deadline = opened["acknowledge_by"]
+
+    monkeypatch.setenv("STN_SAFETY_ACK_MINUTES", "urgent_assessment=1")
+    reread = client.get(f"/v1/safety-escalations/{opened['id']}").json()
+    assert reread["acknowledge_by"] == original_deadline
+    assert reread["overdue"] is False
