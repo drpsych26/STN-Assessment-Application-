@@ -1,6 +1,6 @@
 # Assessment instrument register
 
-**Status (25 Nov 2026):** server-side scoring is implemented for PHQ-9 and GAD-7 only. **No instrument is activated** (`STN_ACTIVE_INSTRUMENTS` is empty by default). Activation is a clinical-governance decision (release gate G05) and needs the clinical lead's approval.
+**Status (1 Dec 2026):** server-side scoring is implemented for PHQ-9 and GAD-7 only. **No instrument is activated** (`STN_ACTIVE_INSTRUMENTS` is empty by default). The owner confirms clinical validation/approval has been completed under private reference CR-01; instrument-specific permissions, approved version mapping, scoring decision records and G05 evidence must still be verified before activation. Approval does not create reproduction or commercial-use rights.
 
 | Instrument | Licence (verified 25 Nov 2026) | Scoring implemented | Notes |
 |---|---|---|---|
