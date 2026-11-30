@@ -43,6 +43,11 @@ def copy_tree(src: Path, dst: Path) -> list[str]:
 def copy_common(project: Path) -> None:
     copy_tree(PATCH / "lib/api", project / "lib/api")
     copy_tree(PATCH / "lib/screens/clinician", project / "lib/screens/clinician")
+    # Copy the two root-level screens imported by the clinician workspace.
+    for name in ("clinician_home_screen.dart", "clinical_formulation_screen.dart"):
+        source = PATCH / "lib/screens" / name
+        if source.exists():
+            shutil.copy2(source, project / "lib/screens" / name)
     (project / "test").mkdir(exist_ok=True)
     for test in sorted((PATCH / "test").glob("clinician_*_test.dart")):
         shutil.copy2(test, project / "test" / test.name)
