@@ -123,7 +123,7 @@ class _CrisisResourcesPanelState extends State<CrisisResourcesPanel> {
     return Card(child: Padding(
       padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (region['status'] != 'verified')
+        if (region['status'] != 'checked')
           const Text('Regional details are not independently verified.',
               style: TextStyle(fontWeight: FontWeight.w600)),
         if (teams.isEmpty) Text(root['see_source_text'] as String? ??
