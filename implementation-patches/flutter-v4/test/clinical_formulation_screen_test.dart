@@ -20,8 +20,8 @@ void main() {
     expect(find.textContaining('does not generate a diagnosis'), findsOneWidget);
     expect(find.text('Imported initial assessment context'), findsOneWidget);
     expect(find.textContaining('initial-1'), findsOneWidget);
-    await tester.enterText(find.widgetWithText(TextFormField, 'Presenting problem'), 'Synthetic presenting concern');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Integrated 5Ps formulation'), 'Synthetic 5Ps summary');
+    await tester.enterText(find.byType(TextFormField).at(0), 'Synthetic presenting concern');
+    await tester.enterText(find.byType(TextFormField).at(6), 'Synthetic 5Ps summary');
     await tester.tap(find.text('Save draft to secure record'));
     await tester.pumpAndSettle();
 
