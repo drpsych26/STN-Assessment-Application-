@@ -63,8 +63,7 @@ class _ClinicianHomeScreenState extends State<ClinicianHomeScreen> {
       if (initial["client_id"] != clientId ||
           initial["state"] != "signed_off" ||
           initial["form_id"] != "whole_person_initial") {
-        throw const ApiException(
-          422,
+        throw StateError(
           "Choose a signed-off Whole Person Initial Assessment for this client.",
         );
       }
