@@ -1,35 +1,52 @@
-# Security register (private: keep the repository private)
+# Security register
 
-Updated 25 Nov 2026. Controls in place, residual risks, and verification. Findings are tracked by id in `DEFECT-REGISTER.md`.
+**Updated:** 1 December 2026. Keep the clinical application repository private while governance and licensing remain under review. The repository is still public; this is an unresolved owner action, not a completed control.
 
-## Controls implemented and tested
+## Controls present in mainline
 
-| Area | Control | Where | Evidence |
-|---|---|---|---|
-| Authentication | RS256 OIDC tokens, issuer/audience/exp checked, failures rate-limited per IP | `auth.py` | `test_auth_tokens.py` |
-| Authorisation | Roles only from verified claims; organisation required; client role can't combine with staff roles; admin is not clinical authority; verified registration required for clinical routes when enforced | `rbac.py`, `clinician_registry.py` | `test_rbac_mfa.py`, `test_clinician_registry.py`, `test_client_accounts.py` |
-| MFA | Required by default (amr/acr/acrs) | `rbac.py` | `test_rbac_mfa.py` |
-| Tenant isolation | Every query scoped by organisation; other orgs' records indistinguishable from missing (404) | all modules | `test_org_separation.py` plus per-module cross-org tests |
-| IDOR | Client routes take no ids; staff id routes closed to clients | `onboarding_routes.py` | `test_client_accounts.py::test_clients_only_see_their_own_records` |
-| Identity events | Signed events, dedicated audience, freshness, replay refusal | `identity_events.py` | `test_identity_events.py` (38) |
-| Secrets in transit/at rest | TLS-only PostgreSQL in hosted envs; payload encryption with key ids; Key Vault provider | `db.py`, `crypto.py` | `test_hosted_environment.py`, `test_keys.py` |
-| Audit | Hash chain, append-only triggers, advisory lock, verified export, tampered chain never exported | `audit.py`, `audit_export.py` | `test_audit_export.py` |
-| Logging | Route templates only; no ids, bodies or tokens; request ids; content-free 500s | `observability.py` | `test_observability.py` |
-| Headers | HSTS, nosniff, DENY framing, no-referrer, COOP/CORP, strict API CSP, no-store | `main.py` | `test_security_headers.py` |
-| Browser | Prototypes: no inline handlers, script-src by hash. Crisis panel: script-src 'self' | `prototype/`, `frontend/` | headless Chrome runs |
-| Dependency and static analysis | pip-audit (strict, locked deps: 0 known vulnerabilities); Bandit medium+ against a reviewed baseline (20 B608, none injectable) | `backend-api.yml` security-scan (#72) | probe file fails the gate |
-| Supply chain | All actions SHA-pinned; no untrusted interpolation; no pull_request_target; contents: write only in artifact-only jobs | workflows | `check_workflow_security.py` in CI |
-| Android signing | Keystore written only after tests; removed always; release job separate and opt-in | `android-apk.yml` | static check (no Flutter here) |
-| Notifications | Ids/codes only in parameters; no client identity in templates; memory provider refused in hosted envs | `notifications.py` | `test_notifications.py` |
-| Data minimisation | No email or phone stored for clients; invitation codes stored as SHA-256 | `client_accounts.py` | tests |
-
-## Outstanding
-
-| Risk | Severity | Treatment |
+| Area | Control | Evidence/location |
 |---|---|---|
-| Repository is public (code, governance docs) | High | O-1: make private. Website unaffected (checked) |
-| Website HTTPS misconfigured | High | O-2: Pages custom domain + Enforce HTTPS |
-| No penetration test | High | Gate G08: independent tester before release |
-| No live IdP, Key Vault, storage, or restore test | High | Azure + Entra (external dependencies) |
-| `style-src 'unsafe-inline'` in prototypes | Low | Move style attributes to classes when the prototypes are replaced |
-| Prototype `localStorage` | Medium | Synthetic UAT only; never identifiable data |
+| Authentication | OIDC/JWT signature, issuer, audience and expiry validation; MFA enforcement | auth.py, rbac.py, tests |
+| Authorisation | Server-derived roles, organisation scoping, client/staff role separation, registration enforcement | rbac.py, clinician_registry.py, tests |
+| Clinician registration | Exact host allow-list; missing allow-list fails closed when enforcement is enabled or environment is staging/production | PR #63 merged; clinician_registry.py, onboarding_routes.py |
+| Identity events | RS256, dedicated event audience, freshness and replay checks | identity_events.py; synthetic-key tests only |
+| Client onboarding | One-time hashed invitation, provisional state, acknowledgements and clinician activation | client_accounts.py, onboarding_routes.py; synthetic tests |
+| Tenant isolation | Organisation-scoped records and indistinguishable not-found responses | backend tests |
+| Audit | Hash chain, append-only controls, export verification and tamper refusal | audit.py, audit_export.py |
+| Observability | Request IDs, route-template logs, content-free server errors | observability.py |
+| Browser security | Strict script CSP for prototypes and crisis panel; no inline handlers in controlled prototypes | tools/prototype_strict_csp.py, CI |
+| Dependencies/static analysis | pip-audit strict scan and Bandit against reviewed baseline | .github/workflows/backend-api.yml |
+| Supply chain | SHA-pinned GitHub Actions and workflow security checks | workflow files and CI |
+| Android pipeline | Least-privilege build workflow; signing material introduced only after tests; bounded Maven 429 retry and Gradle cache | PR #62 changes incorporated in mainline; PR #74 merged |
+| Notifications | Transactional outbox, retry/deduplication and metadata-only admin view; provider disabled by default | notifications.py, notification_routes.py |
+
+These are code-level controls. They do not prove live identity-provider integration, deployed cloud controls or independent security assurance.
+
+## Outstanding risks and actions
+
+| ID | Severity | Current state | Required treatment |
+|---|---|---|---|
+| O-1 / D-17 | High | Application repository remains public, contrary to SECURITY.md | Owner must change repository visibility to private and review historical exposure. This connector session cannot change repository settings. |
+| O-2 / W-02 | High | Custom-domain DNS, TLS certificate and HTTP-to-HTTPS redirect not independently verified | Owner to confirm GitHub Pages custom domain and Enforce HTTPS; verify registrar DNS and public TLS/redirect externally. |
+| D-06 | High | No live Entra integration; identity events tested with synthetic keys only | Provision approved tenant/app registrations; choose event relay or token-claim architecture; run staging tests. |
+| D-13 / D-18 | High | Immutable audit export and storage IaC exist; no live Azure sink or production restore | Owner-approved Azure resources, managed identity, storage policy/lock decision, export read-back and restore drill. |
+| G08 | High | No independent penetration test evidenced | Engage independent tester; remediate findings and record accepted residual risk. |
+| G07 | High | PIA, named privacy officer and final notice approval outstanding | Complete privacy review, data-flow/processor review, notices and lifecycle controls. |
+| D-15 / D-16 | High | Crisis panel and escalation mechanisms are provisional | Registered clinical lead must approve tiers, hours, wording, regions, acknowledgement and fallback arrangements. |
+| C-04 | High | Permissions for several third-party instruments not established | Obtain written digital reproduction/scoring/reporting permissions before use. |
+| A-02 | Medium | Browser prototype uses localStorage | Synthetic UAT only; replace with authenticated API-backed portal storage. |
+| Style CSP | Low | Prototype style attributes still require style-src unsafe-inline | Remove style attributes when prototypes are replaced; keep script CSP strict. |
+
+## Website security and privacy
+
+- Website PR #14 corrected Lifeline and Suicide Crisis Helpline hours and is merged.
+- Website PR #22 corrected the general-enquiry form disclosure and removed unconfirmed privacy-officer/address placeholders.
+- Website PR #23 records a successful 28 November Pages deployment, but DNS/TLS/redirect/live-page verification remains open.
+- The website privacy notice remains subject to named privacy-officer/legal review. The contact form uses a third-party processor and explicitly prohibits health/crisis information; verify processor terms and mailbox controls before operational use.
+
+## Operational restrictions
+
+- Synthetic data only until all applicable gates pass.
+- No secrets or signing keys in source control.
+- Do not activate clinical scoring, safety automation or notification dispatch without the relevant approval and live operational controls.
+- Do not claim the platform is secure, compliant, clinically validated or production ready solely because CI passes.
