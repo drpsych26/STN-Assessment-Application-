@@ -140,6 +140,7 @@ void main() {
         formId: "second_stage_clinical_formulation",
         formVersion: "1.0",
         payload: {"assessment_stage": "second_stage_clinician_led"},
+        parentAssessmentId: "initial-1",
       );
       expect(result["id"], "assessment-1");
       final request = transport.requests.single;
@@ -151,6 +152,7 @@ void main() {
         "form_id": "second_stage_clinical_formulation",
         "form_version": "1.0",
         "payload": {"assessment_stage": "second_stage_clinician_led"},
+        "parent_assessment_id": "initial-1",
       });
     });
 
