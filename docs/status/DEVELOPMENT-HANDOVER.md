@@ -1,30 +1,64 @@
 # Development handover
 
-Session of 25 Nov 2026 (04:56–06:10 NZDT). Next session: start here.
+**Updated:** 1 December 2026 (NZDT)  
+**Current main:** 8ac1efd48bc54a80e35d640808bb8fe4051085c2  
+**Release boundary:** private/non-production engineering only; no identifiable client data; no clinical production release.
 
-## Start-of-session checks
+## 1. Reconciled GitHub state
 
-1. `git fetch`; compare each PR head in `PROJECT-STATUS.md` §2 with GitHub. Merged PRs retarget their children automatically. If a base was squash-merged, rebase each child onto `main` with `git rebase --onto origin/main <old-base-head>`.
-2. Test environment: PostgreSQL 16 and Redis locally. Run `STN_TEST_DATABASE_URL=… STN_REQUIRE_PG_TESTS=1 STN_TEST_REDIS_URL=… STN_REQUIRE_REDIS_TESTS=1 python -m pytest` from `backend/`. Expected at the top of the stack: **500 passed, 4 skipped**.
-3. Repo checks: `node tests/*.test.js`, `python tools/static_quality_check.py`, `python tools/check_workflow_security.py`, `python tools/prototype_strict_csp.py --check`, `python tools/export_crisis_resources.py --check`, Bicep build and lint.
+- Merged: #59 (Stage 1 security remediation), #60 (G01–G13 release gates), #63 (clinician registration host allow-list fail-closed hardening), #73 (security policy), #74 (Android CI Maven 429 remediation).
+- Superseded PRs closed: #52, #62, #64, #66, #67, #68, #69, #70, #71, #72. Their relevant code is present in the integration/phase-3.1 history on main; closure comments explain this.
+- No open application PRs were found at the time of this handover.
+- Website Pages deployment succeeded on 28 November. Website PRs #14, #22 and #23 are merged. External DNS/TLS/redirect verification remains open.
 
-## Migrations by PR (apply in order)
+Do not reopen or merge superseded PRs. Start new work from current main and create a focused branch/PR.
 
-004 safety escalations (#59) → 005 identity/onboarding (#63) → 006 notifications (#64) → 007 audit exports (#68).
+## 2. CI and test checkpoint
 
-## Next engineering steps (in order)
+- PR #74: five checks passed before merge.
+- PR #63: eleven checks passed before merge.
+- On main 8ac1efd..., infrastructure validation and static quality passed; verification, API foundation and Flutter web validation were still running at the time checked. Recheck latest workflow runs before relying on them.
+- Previous development stack reported 500 passed, 4 skipped; this is historical evidence, not a substitute for the latest main run.
 
-1. After the owner merges: rebase any remaining stacked PRs, re-run the full suite on `main`, close #52 as superseded.
-2. Done in #72: pip-audit and Bandit in CI. Keep `bandit-baseline.json` for reviewed findings only.
-3. Client portal UI (web): sign-in, invitation claim, onboarding checklist, acknowledgements, own assessments, crisis panel embed, notification preferences. Uses the #63/#64/#66 APIs.
-4. Clinician and admin web UI for safety escalations, client-account activation, registration attestation and the notification dead-letter view.
-5. Flutter: port the crisis panel to a widget (needs a Flutter toolchain), wire client sign-in.
-6. Assessments: persist instrument scores against assessments (currently stateless) once activation is approved.
-7. Notification provider adapter (Azure Communication Services) once a provider and sender domain are approved; schedule `python -m app.notifications --dispatch --scan-overdue` and `python -m app.audit_export --sink azure`.
-8. Identity-event relay (Azure Function + custom authentication extension) or the token-claim alternative, once Entra decisions are made.
+Expected repository checks:
+- Backend pytest with PostgreSQL 16 and Redis enabled.
+- node tests/*.test.js
+- python tools/static_quality_check.py
+- python tools/check_workflow_security.py
+- python tools/prototype_strict_csp.py --check
+- python tools/export_crisis_resources.py --check
+- Bicep build and lint.
 
-## Environment limitations this session
+## 3. Immediate engineering sequence
 
-- No Flutter/Android SDK: the Android workflow change (#62) was checked statically only.
-- GitHub settings APIs (Pages, repo visibility) are blocked through this session's proxy, and visibility changes are refused by session policy.
-- No Azure or Entra access: all cloud integration is code, IaC and tests with synthetic fixtures.
+1. Client portal: implement same-origin web UI and missing API routes. Existing contract: docs/architecture/CLIENT-PORTAL-API.md. Existing routes include invitation claim, account status, acknowledgements and own assessment metadata. Do not assume profile, client-document, questionnaire or care-plan endpoints exist; verify and implement with tests before UI calls them.
+2. Clinician portal: web UI for client records, assessment review, safety flags/escalations, registration status, care plans and sign-off, respecting existing role/MFA/tenant checks.
+3. Administrator portal: web UI for account status, clinician registration attestation, privacy lifecycle and notification outbox metadata. Admin must not access clinical content.
+4. Flutter: port crisis resources to a native widget, wire client sign-in only after client identity flows are verified, and run Android/device UAT. Default build remains offline/demo.
+5. Identity: choose and implement Entra event-relay or approved token-claim design. Live Entra integration is not verified. Identity-event endpoint requires signed provider events and a dedicated audience.
+6. Notifications: implement approved provider adapter only after sender domain/provider/roster are authorised; keep disabled by default.
+7. Assessment persistence and scoring: persist only approved/versioned content and results. Keep PHQ-9/GAD-7 inactive until clinical approval. Do not invent or reproduce unlicensed instruments.
+8. Operations: deploy non-production staging only after owner authorisation; test migration, monitoring, backup/restore, audit export and rollback.
+9. Release dossier: gather version-specific evidence for G01–G13. Do not populate evidence with assertions or synthetic test results for clinical/operational gates.
+
+## 4. Owner/external dependencies
+
+- Application repository visibility: still public; owner must change it to private.
+- Azure subscription, Entra tenant/app registrations, managed database, Key Vault and sender/provider credentials: not confirmed available or deployed.
+- DNS/registrar and GitHub Pages settings: independent verification required.
+- Named privacy officer and approved privacy notice/PIA: outstanding.
+- Registered NZ clinical lead decisions D-SAFE-01..06, instrument permissions and clinical approvals: outstanding.
+- Independent penetration tester and operational restore drill: outstanding.
+
+## 5. Safety and release constraints
+
+- Synthetic data only. Never put real client data in repository, tests, CI or prototypes.
+- No production secrets, signing keys or credentials in source control or chat.
+- Do not activate instrument scoring or crisis rules without required clinical approval.
+- Do not describe STN as an emergency service or imply 24/7 monitoring.
+- Do not deploy, publish a clinical portal or enable identifiable-client processing without mandatory gates and owner authorisation.
+- Keep the public website repository separate from the clinical application repository.
+
+## 6. Session reporting
+
+For each implementation batch record changed files, commit, PR, exact tests executed and outcomes, known limitations, owner/clinical dependencies and next highest-priority task. Do not repeat repository-wide discovery when this handover and current GitHub state are sufficient.
