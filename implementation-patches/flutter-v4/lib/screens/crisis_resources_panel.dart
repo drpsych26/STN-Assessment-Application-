@@ -100,7 +100,7 @@ class _CrisisResourcesPanelState extends State<CrisisResourcesPanel> {
         if (action['hours'] is String) Text('Hours: ${action['hours']}'),
         if (action['detail'] is String) Text(action['detail'] as String),
         if (action['sms'] is String) Text('Text: ${action['sms']}'),
-        if (phone != null) {
+        if (phone != null) ...[
           TextButton.icon(
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: action['tel'] as String? ?? phone));
@@ -113,7 +113,7 @@ class _CrisisResourcesPanelState extends State<CrisisResourcesPanel> {
             icon: const Icon(Icons.copy),
             label: Text('Copy $phone'),
           ),
-        }
+        ]
       ]),
     );
   }
@@ -131,7 +131,7 @@ class _CrisisResourcesPanelState extends State<CrisisResourcesPanel> {
         for (final team in teams) ...[
           Text(team['place'] as String? ?? 'Local crisis team'),
           Text(team['phone'] as String? ?? ''),
-          if (team['tel'] is String) {
+          if (team['tel'] is String) ...[
             TextButton(
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: team['tel'] as String));
@@ -143,7 +143,7 @@ class _CrisisResourcesPanelState extends State<CrisisResourcesPanel> {
               },
               child: const Text('Copy number'),
             ),
-          }
+          ]
         ],
       ]),
     ));
