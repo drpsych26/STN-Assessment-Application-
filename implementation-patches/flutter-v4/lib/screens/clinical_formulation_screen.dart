@@ -23,6 +23,7 @@ class _ClinicalFormulationScreenState extends State<ClinicalFormulationScreen> {
   };
   String _indication = 'not_assessed';
   bool _saving = false;
+  bool _saved = false;
 
   static const _indications = <String, String>{
     'not_assessed': 'Not assessed',
@@ -56,7 +57,7 @@ class _ClinicalFormulationScreenState extends State<ClinicalFormulationScreen> {
   }
 
   Future<void> _save() async {
-    if (_saving || !_formKey.currentState!.validate()) return;
+    if (_saving || _saved || !_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
     final payload = <String, dynamic>{
       'assessment_stage': 'second_stage_clinician_led',
@@ -71,6 +72,7 @@ class _ClinicalFormulationScreenState extends State<ClinicalFormulationScreen> {
     try {
       await widget.saveDraft(payload);
       if (!mounted) return;
+      setState(() => _saved = true);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Draft sent to the configured clinical record service.')),
       );
@@ -105,7 +107,7 @@ class _ClinicalFormulationScreenState extends State<ClinicalFormulationScreen> {
                     for (final entry in _indications.entries)
                       DropdownMenuItem(value: entry.key, child: Text(entry.value)),
                   ],
-                  onChanged: _saving ? null : (value) {
+                  onChanged: (_saving || _saved) ? null : (value) {
                     if (value != null) {
                       setState(() => _indication = value);
                     }
@@ -115,6 +117,7 @@ class _ClinicalFormulationScreenState extends State<ClinicalFormulationScreen> {
                 for (final entry in _fieldLabels.entries) ...[
                   TextFormField(
                     controller: _controllers[entry.key],
+                    enabled: !_saving && !_saved,
                     minLines: 2,
                     maxLines: 5,
                     textCapitalization: TextCapitalization.sentences,
@@ -128,12 +131,12 @@ class _ClinicalFormulationScreenState extends State<ClinicalFormulationScreen> {
                 ],
                 const SizedBox(height: 8),
                 FilledButton.icon(
-                  onPressed: _saving ? null : _save,
+                  onPressed: (_saving || _saved) ? null : _save,
                   icon: _saving
                       ? const SizedBox(width: 18, height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Icons.save_outlined),
-                  label: Text(_saving ? 'Saving draft…' : 'Save draft to secure record'),
+                  label: Text(_saving ? 'Saving draft…' : (_saved ? 'Draft saved' : 'Save draft to secure record')),
                 ),
               ],
             ),
