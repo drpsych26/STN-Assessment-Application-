@@ -11,3 +11,14 @@ SET acknowledge_by = datetime(opened_at,
         WHEN 'routine_monitoring' THEN '+10080 minutes'
     END)
 WHERE acknowledge_by IS NULL;
+
+-- The deadline is an opening fact. Protect it with the same database-level
+-- immutability rule as severity and opened_at.
+DROP TRIGGER IF EXISTS safety_escalations_opening_fixed;
+CREATE TRIGGER safety_escalations_opening_fixed BEFORE UPDATE ON safety_escalations
+WHEN OLD.status = 'resolved'
+    OR NEW.id IS NOT OLD.id OR NEW.org_id IS NOT OLD.org_id OR NEW.client_id IS NOT OLD.client_id
+    OR NEW.assessment_id IS NOT OLD.assessment_id OR NEW.source IS NOT OLD.source
+    OR NEW.severity IS NOT OLD.severity OR NEW.opened_by IS NOT OLD.opened_by
+    OR NEW.opened_at IS NOT OLD.opened_at OR NEW.acknowledge_by IS NOT OLD.acknowledge_by
+BEGIN SELECT RAISE(ABORT, 'safety escalation opening facts and acknowledgement deadline are fixed'); END;
