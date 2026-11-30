@@ -19,6 +19,7 @@ class _ClinicianHomeScreenState extends State<ClinicianHomeScreen> {
   late Future<Map<String, dynamic>> _access;
   final _reference = TextEditingController();
   final _clientId = TextEditingController();
+  final _initialAssessmentId = TextEditingController();
 
   @override
   void initState() {
@@ -30,6 +31,7 @@ class _ClinicianHomeScreenState extends State<ClinicianHomeScreen> {
   void dispose() {
     _reference.dispose();
     _clientId.dispose();
+    _initialAssessmentId.dispose();
     super.dispose();
   }
 
@@ -52,23 +54,43 @@ class _ClinicianHomeScreenState extends State<ClinicianHomeScreen> {
     );
   }
 
-  void _startFormulation() {
+  Future<void> _startFormulation() async {
     final clientId = _clientId.text.trim();
-    if (clientId.isEmpty) return;
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ClinicalFormulationScreen(
-          saveDraft: (payload) async {
-            await widget.services.client.createAssessment(
-              clientId: clientId,
-              formId: "second_stage_clinical_formulation",
-              formVersion: "1.0",
-              payload: payload,
-            );
-          },
+    final initialId = _initialAssessmentId.text.trim();
+    if (clientId.isEmpty || initialId.isEmpty) return;
+    try {
+      final initial = await widget.services.client.assessment(initialId);
+      if (initial["client_id"] != clientId ||
+          initial["state"] != "signed_off" ||
+          initial["form_id"] != "whole_person_initial") {
+        throw const ApiException(
+          422,
+          "Choose a signed-off Whole Person Initial Assessment for this client.",
+        );
+      }
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ClinicalFormulationScreen(
+            initialAssessment: initial,
+            saveDraft: (payload) async {
+              await widget.services.client.createAssessment(
+                clientId: clientId,
+                formId: "second_stage_clinical_formulation",
+                formVersion: "1.0",
+                payload: payload,
+                parentAssessmentId: initialId,
+              );
+            },
+          ),
         ),
-      ),
-    );
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
   }
 
   @override
@@ -150,6 +172,11 @@ class _ClinicianHomeScreenState extends State<ClinicianHomeScreen> {
                         TextField(
                           controller: _clientId,
                           decoration: const InputDecoration(labelText: "Client record reference"),
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _initialAssessmentId,
+                          decoration: const InputDecoration(labelText: "Signed-off initial assessment reference"),
                         ),
                         const SizedBox(height: 8),
                         OutlinedButton(
