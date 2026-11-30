@@ -1,47 +1,61 @@
 # STN project status (authoritative)
 
-**Updated:** 25 November 2026, 06:00 NZDT · **Release status:** not clinically signed off, not client ready, production clinical release NOT AUTHORISED.
+**Updated:** 1 December 2026, NZDT  
+**Current main:** 8ac1efd48bc54a80e35d640808bb8fe4051085c2  
+**Release status:** NOT clinically signed off · NOT client ready · production clinical release NOT AUTHORISED.
 
-Companion registers in this folder: `DEFECT-REGISTER.md`, `SECURITY-REGISTER.md`, `CLINICAL-DEPENDENCIES.md`, `RELEASE-READINESS.md`, `DEVELOPMENT-HANDOVER.md`. The Stage 1 audit record is `docs/security/STAGE-1-AUDIT-2026-11-25.md`.
+This supersedes the 25 November snapshot. It records repository evidence inspected on 1 December; it does not claim live cloud, identity-provider, domain, clinical or privacy verification.
 
-## 1. Platform surfaces
+## 1. Verified changes since the previous snapshot
 
-| Surface | State | Evidence |
+| Change | State | Evidence |
 |---|---|---|
-| Public website (supportivetherapy.network) | **Live over HTTP.** HTTPS presents a `*.github.io` certificate and HTTP isn't redirected (owner action). Live site still shows Lifeline as 24/7 and serves an unapproved draft privacy notice until website #14/#15 merge | HTTP 200 checked 25 Nov; axe 0 violations on the #15 branch |
-| App repository | **Public** (owner action O-1 to make private) | GitHub API |
-| Client portal | API only: invitation, claim, onboarding status, acknowledgements, own assessment metadata (#63). No UI. Crisis panel component ready (#66) | 18 + 9 tests |
-| Clinician portal | API: client records, assessments, review/sign-off, safety flags and escalations, registration self-submission, scoring (#70). Flutter app has optional clinician sign-in (off by default). No web UI | Backend suite |
-| Administrator portal | API: account registry, reviewer assignment, legal holds, disposal, client-account status, registration attestation, notification outbox. No UI | Backend suite |
-| Assessment engine | Clinician prototypes (HTML, strict CSP #67). Server-side PHQ-9/GAD-7 scoring, inactive by default (#70) | 32 tests; browser run |
-| Crisis panel | Component and public register built, **provisional** (#66) | Node + browser + axe |
-| Backend | FastAPI, PostgreSQL 16 / SQLite (tests), Redis rate limits, audit chain, export, request ids | **500 passed, 4 skipped** at #70 head |
-| Notifications | Outbox and retries built; **no provider; nothing is sent** (#64) | 20 tests |
-| Infrastructure | Bicep for staging/production; evidence storage behind a flag (off). **Nothing deployed; no Azure subscription in use** | Bicep build + lint |
+| Stage 1 security/audit remediation | Merged | PR #59 |
+| G01–G13 evidence-based release gate engine | Merged | PR #60 |
+| Android Gradle cache and bounded HTTP 429 retry | Merged | PR #74; five CI checks passed |
+| Clinician registration allow-list hardening | Merged | PR #63; eleven CI checks passed |
+| Security reporting policy | Merged | PR #73 |
+| Website helpline correction | Merged | Website PR #14 |
+| Website disclosure/deployment-readiness corrections | Merged | Website PR #22 |
+| Website Pages deployment record | Merged | Website PR #23 |
 
-## 2. Open pull requests (merge order)
+PRs #52, #62, #64, #66–#72 were closed as superseded after their relevant changes were found in the integration/phase-3.1 history on main. PR #63 was retargeted to main, its five remaining changes reviewed, all eleven checks passed, and it was merged. No application PRs were open at the time of this snapshot.
 
-App repository (`drpsych26/e-STN-Whole-Person-Assessment`). Stacked PRs retarget automatically as their base merges.
+## 2. Platform surfaces
 
-| Order | PR | Branch | Content | CI |
-|---|---|---|---|---|
-| 1 | #59 | `fix/stage1-audit-remediation` | Stage 1: action pinning, workflow guard, hosted-DB guard, safety escalations, prototype CSP, API headers, disposal block | 11/11 |
-| 2 | #62 | `fix/android-release-least-privilege` (on #59) | A-03 Android workflow least privilege | 5/5 |
-| 2 | #67 | `fix/prototype-strict-csp` (on #59) | D-11 no inline handlers, hash-pinned script-src | 5/5 |
-| 2 | #63 | `feature/identity-onboarding` (on #59) | D-07/D-08 identity events, client accounts, registration attestation | 11/11 |
-| 3 | #64 | `feature/notifications` (on #63) | Notification outbox, escalation notices | 9/9 |
-| 4 | #66 | `feature/crisis-panel` (on #64) | D-15 crisis panel (provisional) | 9/9 |
-| 5 | #68 | `feature/immutable-audit-retention` (on #66) | D-18/D-13 evidence storage (off) and export job | 11/11 |
-| 6 | #69 | `feature/observability` (on #68) | Request ids, structured logs | 9/9 |
-| 7 | #70 | `feature/server-side-scoring` (on #69) | PHQ-9/GAD-7 scoring (inactive) | green |
-| 8 | #71 | `docs/status-registers` (on #70) | These registers | docs |
-| 9 | #72 | `ci/security-scanning` (on #71) | pip-audit + Bandit gate; two hardenings | see PR |
-| any | #60 (draft) | `feature/release-gates` (on main) | G01–G13 engine and dashboard | 10 + 1 skipped |
-| — | #61 | `docs/status-update-2026-11-25` | Another session's go-live-gate note | not reviewed here |
-| never | #52 | `feature/stage1-corrections` | Reference only. **Do not merge.** Close after this stack lands | — |
+| Surface | Evidence-based state | Remaining work |
+|---|---|---|
+| Public website | Website repository reports successful Pages deployment on 28 Nov 2026, deployed commit e52843b45dd0dd5147bb2abbf114adeb25eedacd | Independently verify public DNS, TLS certificate, HTTP-to-HTTPS redirect and live pages. Privacy officer and final privacy notice approval remain outstanding. |
+| Application repository | PUBLIC, contrary to SECURITY.md | Owner must change visibility to private. Historical public exposure cannot be undone merely by changing visibility. |
+| Backend | FastAPI routes/services for clinician records, assessments, review, audit, identity events, client invitation/onboarding, notifications, crisis resources, scoring and observability are present on main | Latest post-merge verification/API foundation workflows were still running when checked. Live services are not deployed. |
+| Client portal | Backend supports invitation claim, account status, acknowledgements and own assessment metadata. API contract exists. | No frontend/client-portal implementation or same-origin portal mount found. Profile, client documents, questionnaires and care-plan routes in the contract are not all present in current route modules. |
+| Clinician portal | API and Flutter clinician sign-in/review screens exist in implementation patches; default app remains offline/demo unless explicitly configured | No complete web clinician portal. Real IdP integration and live clinician UAT are absent. |
+| Administrator portal | Administrative APIs exist for account/registration oversight, privacy lifecycle and notification metadata | No complete web administrator portal. |
+| Assessment engine | Browser prototypes and Flutter source/patches exist; Stage 1 and scoring foundations are present. PHQ-9/GAD-7 scoring remains inactive by default. | Complete two-stage end-to-end workflow, source-to-screen-to-rule-to-test-to-report traceability, approved content and clinician UAT. |
+| Crisis resources | Public crisis register and web component exist; content remains provisional | Clinical approval and human verification of regional numbers required. |
+| Notifications | Transactional outbox, retries and provider abstraction exist; sending remains disabled without an approved provider | Provider, sender domain, operational roster, dispatch schedule and delivery tests. |
+| Infrastructure | Azure Bicep and deployment workflows exist; evidence storage is opt-in/off by default | No confirmed Azure subscription, Entra tenant, deployed staging environment or live restore evidence. |
 
-Website repository (`drpsych26/STN-Website`): **#14** (helpline hours; safety-critical) then **#15** (publish only public files, SEO, 404, PR validation). Both green.
+## 3. Current CI evidence
 
-## 3. Status scale
+- PR #74: five checks passed before merge.
+- PR #63: eleven checks passed before merge.
+- Main commit 8ac1efd48bc54a80e35d640808bb8fe4051085c2: infrastructure validation and static quality passed; verification, API foundation and Flutter web validation were still running when inspected.
+- Historical suite result at the previous development stack: 500 passed, 4 skipped. Do not present that as the completed post-1-December main run.
 
-Not started · In progress · Implemented · Verified (tests executed in this environment) · Blocked · Requires owner action · Requires clinical approval · Requires external dependency. "Verified" never means clinically approved or deployed.
+## 4. Release gates
+
+The G01–G13 engine is merged. release/evidence/current.json remains empty; all gates therefore remain BLOCKED. See RELEASE-READINESS.md.
+
+## 5. Highest-priority remaining work
+
+1. Owner action: make the application repository private.
+2. Complete and test the client portal, including only endpoints that are implemented and approved.
+3. Build clinician and administrator web interfaces.
+4. Complete Flutter integration and full device UAT.
+5. Implement and verify identity-provider integration, notification delivery and staging infrastructure when owner credentials/resources are available.
+6. Complete privacy, security, clinical and operational evidence.
+7. Independently verify website DNS/TLS/redirect and complete privacy-officer/notice actions.
+8. Populate release evidence only from real, attributable, version-specific evidence; do not self-approve gates.
+
+**Boundary:** Engineering implementation and CI success do not constitute clinical validation, legal compliance, deployment, or authority to process identifiable health information.
