@@ -51,7 +51,7 @@ jobs:
           flutter create --platforms=web .
           patch_root="../../../implementation-patches/flutter-v4"
           cp "$patch_root/lib/main.dart" lib/main.dart
-          mkdir -p lib/screens test
+          mkdir -p lib/api lib/screens test
           cp "$patch_root/lib/screens/crisis_resources_panel.dart" lib/screens/crisis_resources_panel.dart
           cp "$patch_root/lib/api/crisis_resources_api.dart" lib/api/crisis_resources_api.dart
           cp "$patch_root/test/crisis_resources_panel_test.dart" test/crisis_resources_panel_test.dart
