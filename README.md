@@ -271,7 +271,7 @@ The mobile application is built with Flutter. The repository includes applicatio
 
 ## Production release gate
 
-The project owner confirms that clinical validation has been completed. That confirmation is separate from the remaining production controls. The exact release must still be mapped to the confidential validation evidence, and the technical, instrument-permission, privacy, security, safety-operations, practitioner-governance and release-approval gates must be completed.
+Clinical validation is NOT recorded as complete in the current controlled project evidence. The current authoritative status is: NOT clinically signed off, NOT client ready, and production clinical release NOT AUTHORISED. Any prior statement that validation was completed is superseded unless a dated, signed approval for the exact assessment and software release version is produced and independently checked. The technical, instrument-permission, privacy, security, safety-operations, practitioner-governance and release-approval gates remain subject to the evidence requirements in docs/status/RELEASE-READINESS.md.
 
 See [Production Go-Live Gate](docs/release/PRODUCTION-GO-LIVE-GATE.md) for the current itemised release checklist.
 
