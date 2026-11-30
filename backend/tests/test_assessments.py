@@ -68,6 +68,49 @@ def state_of(act, aid: str) -> str:
 
 # --------------------------------------------------------------------------- happy paths
 
+def test_followup_must_link_to_signed_off_initial_assessment(backend, act):
+    client_id = new_client(act, AUTHOR)
+    act(AUTHOR, "clinician")
+    initial = client.post(
+        "/v1/assessments",
+        json={"client_id": client_id, "form_id": "whole_person_initial",
+              "form_version": "v2.6", "payload": PAYLOAD},
+    ).json()
+
+    followup_body = {
+        "client_id": client_id,
+        "form_id": "second_stage_clinical_formulation",
+        "form_version": "1.0",
+        "parent_assessment_id": initial["id"],
+        "payload": {"assessment_stage": "second_stage_clinician_led"},
+    }
+    assert client.post("/v1/assessments", json=followup_body).status_code == 409
+
+    client.post(f"/v1/assessments/{initial['id']}/submit", json={})
+    act(REV1, "reviewer")
+    client.post(f"/v1/assessments/{initial['id']}/start-review")
+    client.post(f"/v1/assessments/{initial['id']}/sign-off", json={"content_hash": sha(PAYLOAD)})
+
+    act(AUTHOR, "clinician")
+    created = client.post("/v1/assessments", json=followup_body)
+    assert created.status_code == 201, created.text
+    assert created.json()["parent_id"] == initial["id"]
+    assert created.json()["state"] == "draft"
+
+    other_client_id = new_client(act, OTHER_CLIN)
+    act(OTHER_CLIN, "clinician")
+    other_parent = client.post(
+        "/v1/assessments",
+        json={"client_id": other_client_id, "form_id": "whole_person_initial",
+              "form_version": "v2.6", "payload": PAYLOAD},
+    ).json()
+    act(AUTHOR, "clinician")
+    wrong_client = dict(followup_body, parent_assessment_id=other_parent["id"])
+    assert client.post("/v1/assessments", json=wrong_client).status_code == 404
+
+
+# --------------------------------------------------------------------------- happy paths
+
 
 def test_create_submit_review_sign_off(backend, act):
     created = new_assessment(act)
