@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:supportive_therapy_network_v4/screens/crisis_resources_panel.dart';
+import 'package:supportive_therapy_network/screens/crisis_resources_panel.dart';
 
 void main() {
   testWidgets('shows provisional status and emergency contact', (tester) async {
