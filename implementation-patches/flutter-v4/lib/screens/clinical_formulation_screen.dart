@@ -99,14 +99,16 @@ class _ClinicalFormulationScreenState extends State<ClinicalFormulationScreen> {
                     style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
-                  value: _indication,
+                  initialValue: _indication,
                   decoration: const InputDecoration(border: OutlineInputBorder()),
                   items: [
                     for (final entry in _indications.entries)
                       DropdownMenuItem(value: entry.key, child: Text(entry.value)),
                   ],
                   onChanged: _saving ? null : (value) {
-                    if (value != null) setState(() => _indication = value);
+                    if (value != null) {
+                      setState(() => _indication = value);
+                    }
                   },
                 ),
                 const SizedBox(height: 16),
