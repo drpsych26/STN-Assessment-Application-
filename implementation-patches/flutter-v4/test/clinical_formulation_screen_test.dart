@@ -7,7 +7,7 @@ void main() {
       (tester) async {
     Map<String, dynamic>? submitted;
     await tester.pumpWidget(MaterialApp(home: ClinicalFormulationScreen(
-      initialAssessment: {
+      initialAssessment: const {
         "id": "initial-1",
         "form_version": "v2.6",
         "payload": {"presenting_problem": "Synthetic initial context"},
