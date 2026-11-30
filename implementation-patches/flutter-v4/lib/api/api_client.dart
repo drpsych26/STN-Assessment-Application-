@@ -54,12 +54,14 @@ class ApiClient {
     required String formId,
     required String formVersion,
     required Map<String, Object?> payload,
+    String? parentAssessmentId,
   }) async =>
       _object(await _call("POST", ["v1", "assessments"], {
         "client_id": clientId,
         "form_id": formId,
         "form_version": formVersion,
         "payload": payload,
+        if (parentAssessmentId != null) "parent_assessment_id": parentAssessmentId,
       }));
 
   Future<List<Map<String, dynamic>>> safetyFlags(String id) async =>
