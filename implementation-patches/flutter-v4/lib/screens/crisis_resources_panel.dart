@@ -65,7 +65,7 @@ class _CrisisResourcesPanelState extends State<CrisisResourcesPanel> {
         Text('Find your local crisis team', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
-          value: _region,
+          initialValue: _region,
           hint: const Text('Select your region'),
           decoration: const InputDecoration(border: OutlineInputBorder(), labelText: 'Region'),
           items: [for (final r in regions) DropdownMenuItem(
@@ -100,15 +100,20 @@ class _CrisisResourcesPanelState extends State<CrisisResourcesPanel> {
         if (action['hours'] is String) Text('Hours: ${action['hours']}'),
         if (action['detail'] is String) Text(action['detail'] as String),
         if (action['sms'] is String) Text('Text: ${action['sms']}'),
-        if (phone != null)
+        if (phone != null) {
           TextButton.icon(
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: action['tel'] as String? ?? phone));
-              if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Number copied')));
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Number copied')),
+                );
+              }
             },
-            icon: const Icon(Icons.copy), label: Text('Copy $phone'),
+            icon: const Icon(Icons.copy),
+            label: Text('Copy $phone'),
           ),
+        }
       ]),
     );
   }
@@ -126,15 +131,19 @@ class _CrisisResourcesPanelState extends State<CrisisResourcesPanel> {
         for (final team in teams) ...[
           Text(team['place'] as String? ?? 'Local crisis team'),
           Text(team['phone'] as String? ?? ''),
-          if (team['tel'] is String)
+          if (team['tel'] is String) {
             TextButton(
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: team['tel'] as String));
-                if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Number copied')));
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Number copied')),
+                  );
+                }
               },
               child: const Text('Copy number'),
             ),
+          }
         ],
       ]),
     ));
