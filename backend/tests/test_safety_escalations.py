@@ -125,6 +125,8 @@ def test_overdue_ordering_and_configurable_windows(setup, act, monkeypatch):
     from app import safety_escalations
 
     cid, _ = setup
+    # Configure windows before opening: each escalation snapshots its deadline.
+    monkeypatch.setenv("STN_SAFETY_ACK_MINUTES", "routine_monitoring=10,immediate_emergency=60")
     routine = open_one(cid, severity="routine_monitoring").json()["id"]
     urgent = open_one(cid, severity="urgent_assessment").json()["id"]
     emergency = open_one(cid, severity="immediate_emergency").json()["id"]
@@ -136,7 +138,6 @@ def test_overdue_ordering_and_configurable_windows(setup, act, monkeypatch):
             return real.now(tz) + timedelta(minutes=30)
 
     monkeypatch.setattr(safety_escalations, "datetime", Later)
-    monkeypatch.setenv("STN_SAFETY_ACK_MINUTES", "routine_monitoring=10,immediate_emergency=60")
     queue = client.get("/v1/safety-escalations").json()
     assert [e["id"] for e in queue] == [routine, emergency, urgent]
     assert queue[0]["overdue"] is True and queue[1]["overdue"] is False
@@ -151,6 +152,8 @@ def test_rows_cannot_be_deleted_or_rewritten(setup, act, raw):
         raw("DELETE FROM safety_escalations WHERE id = ?", (eid,))
     with pytest.raises(Exception):
         raw("UPDATE safety_escalations SET severity = 'routine_monitoring' WHERE id = ?", (eid,))
+    with pytest.raises(Exception):
+        raw("UPDATE safety_escalations SET acknowledge_by = '2030-01-01T00:00:00+00:00' WHERE id = ?", (eid,))
     client.post(f"/v1/safety-escalations/{eid}/acknowledge")
     client.post(f"/v1/safety-escalations/{eid}/resolve",
                 json={"resolution_code": "monitoring_plan_documented", "documentation_ref": aid})
@@ -164,3 +167,17 @@ def test_client_history(setup, act):
     second = open_one(cid, severity="urgent_assessment").json()["id"]  # concern rose: new escalation
     history = client.get(f"/v1/safety-escalations/by-client/{cid}").json()
     assert [e["id"] for e in history] == [first, second]
+
+
+
+def test_acknowledgement_deadline_is_persisted_when_opened(setup, monkeypatch):
+    """Later configuration changes must not rewrite an existing escalation deadline."""
+    cid, _ = setup
+    monkeypatch.setenv("STN_SAFETY_ACK_MINUTES", "urgent_assessment=37")
+    opened = open_one(cid, severity="urgent_assessment").json()
+    original_deadline = opened["acknowledge_by"]
+
+    monkeypatch.setenv("STN_SAFETY_ACK_MINUTES", "urgent_assessment=1")
+    reread = client.get(f"/v1/safety-escalations/{opened['id']}").json()
+    assert reread["acknowledge_by"] == original_deadline
+    assert reread["overdue"] is False

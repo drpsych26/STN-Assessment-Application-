@@ -17,10 +17,9 @@ Rules (enforced here and by the schema; covered by tests/test_safety_escalations
 - Resolution needs an acknowledged escalation, a coded outcome and a documentation reference:
   an assessment of the same client in the same organisation. Free text is not accepted.
 - Resolved escalations are final. Rows are never deleted (schema triggers).
-- An escalation is overdue when it is still open (unacknowledged) past its tier's
-  acknowledgement window. Windows come from STN_SAFETY_ACK_MINUTES and default to the
-  placeholder values below, which are PENDING CLINICAL APPROVAL
-  (docs/clinical/SAFETY-ESCALATION-MATRIX.md).
+- The acknowledgement deadline is snapshotted when an escalation is opened and persisted.
+  Changing STN_SAFETY_ACK_MINUTES later does not rewrite historical deadlines.
+- Default and configured windows remain placeholders pending clinical approval.
 
 Notifications: opening an escalation queues a content-free notice (app.notifications) to the
 client record's owning clinician and to the subjects in STN_SAFETY_NOTIFY_SUBJECTS (comma-separated,
@@ -28,12 +27,12 @@ for an on-call roster), excluding the person who opened it. The notice is in the
 so the escalation never depends on the provider; delivery failures are retried and then dead-lettered
 where admins can see them. queue_overdue_notifications() (run by the scheduled dispatcher) sends one
 overdue notice per escalation. Who must be notified, and how fast, is clinical decision D-SAFE-01;
-these recipients are an engineering default.
+these recipients are engineering defaults, not an approved operating roster.
 
-What this module does not do (deliberately): it does not page or phone anyone, and a sent
-notification does not mean anyone has read it. Nothing here implies anyone is watching the queue. A positive screen is not a risk classification:
-the tier is a clinician's judgement recorded by that clinician. For immediate danger the
-client-facing instruction is always to call 111; nothing here replaces that.
+What this module does not do: it does not page or phone anyone, and a sent notification does not
+mean anyone has read it. Nothing here implies anyone is watching the queue. A positive screen is
+not a risk classification: the tier is a clinician's judgement recorded by that clinician.
+For immediate danger the client-facing instruction is always to call 111; nothing here replaces it.
 
 Codes and identifiers only enter the database and the audit chain; no clinical content.
 """
@@ -54,7 +53,7 @@ RESOLUTION_CODES = frozenset({
     "urgent_appointment_booked", "monitoring_plan_documented", "no_current_risk_documented",
 })
 ACK_ENV = "STN_SAFETY_ACK_MINUTES"
-# PLACEHOLDER acknowledgement windows (minutes). Not clinically approved. See module docstring.
+# PLACEHOLDER acknowledgement windows (minutes). Not clinically approved.
 DEFAULT_ACK_MINUTES = {
     "immediate_emergency": 5,
     "urgent_assessment": 60,
@@ -94,7 +93,7 @@ class EscalationStateConflict(EscalationError):
 
 
 def ack_minutes() -> dict[str, int]:
-    """Per-tier acknowledgement windows: STN_SAFETY_ACK_MINUTES='immediate_emergency=5,urgent_assessment=60'."""
+    """Per-tier acknowledgement windows. Values are placeholders pending clinical approval."""
     windows = dict(DEFAULT_ACK_MINUTES)
     for pair in os.getenv(ACK_ENV, "").split(","):
         if "=" not in pair:
@@ -106,6 +105,14 @@ def ack_minutes() -> dict[str, int]:
             except ValueError:
                 continue
     return windows
+
+
+def _acknowledge_by(opened_at: str, severity: str) -> str:
+    """Persist the deadline calculated from configuration at the time of opening."""
+    opened = datetime.fromisoformat(opened_at)
+    if opened.tzinfo is None:
+        opened = opened.replace(tzinfo=timezone.utc)
+    return (opened + timedelta(minutes=ack_minutes()[severity])).isoformat()
 
 
 def _choice(value: Any, allowed, name: str) -> str:
@@ -145,8 +152,14 @@ def _load(conn: db.Conn, org: str, escalation_id: str) -> dict[str, Any] | None:
 
 def _view(row: dict[str, Any], now: datetime | None = None) -> dict[str, Any]:
     now = now or datetime.now(timezone.utc)
-    opened = datetime.fromisoformat(row["opened_at"])
-    deadline = opened + timedelta(minutes=ack_minutes()[row["severity"]])
+    # Migration 008 backfills this field for existing rows. The fallback is defensive for
+    # isolated callers using a pre-migration fixture; production schemas must be migrated.
+    deadline_value = row.get("acknowledge_by")
+    if deadline_value:
+        deadline = datetime.fromisoformat(deadline_value)
+    else:
+        opened = datetime.fromisoformat(row["opened_at"])
+        deadline = opened + timedelta(minutes=ack_minutes()[row["severity"]])
     out = {k: row[k] for k in (
         "id", "client_id", "assessment_id", "source", "severity", "status", "opened_by", "opened_at",
         "owner_sub", "acknowledged_at", "resolved_by", "resolved_at", "resolution_code", "documentation_ref",
@@ -179,10 +192,11 @@ def open_escalation(actor: str, org: str, body: dict[str, Any]) -> dict[str, Any
         else:
             error, outcome = None, "ok"
             stamp = audit.now()
+            deadline = _acknowledge_by(stamp, severity)
             conn.execute(
                 "INSERT INTO safety_escalations (id, org_id, client_id, assessment_id, source, severity, status, "
-                "opened_by, opened_at) VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)",
-                (escalation_id, org, client_id, assessment_id, source, severity, actor, stamp),
+                "opened_by, opened_at, acknowledge_by) VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)",
+                (escalation_id, org, client_id, assessment_id, source, severity, actor, stamp, deadline),
             )
             result = _view(_load(conn, org, escalation_id))
             result["notified"] = notifications.enqueue(
