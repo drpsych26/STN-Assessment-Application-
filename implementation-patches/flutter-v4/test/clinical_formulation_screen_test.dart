@@ -20,8 +20,15 @@ void main() {
     expect(find.textContaining('does not generate a diagnosis'), findsOneWidget);
     expect(find.text('Imported initial assessment context'), findsOneWidget);
     expect(find.textContaining('initial-1'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField).at(0), 'Synthetic presenting concern');
-    await tester.enterText(find.byType(TextFormField).at(6), 'Synthetic 5Ps summary');
+    await tester.enterText(find.byType(TextFormField).first, 'Synthetic presenting concern');
+    await tester.scrollUntilVisible(find.text('Integrated 5Ps formulation'), 400);
+    await tester.pumpAndSettle();
+    final fivePsField = find.ancestor(
+      of: find.text('Integrated 5Ps formulation'),
+      matching: find.byType(TextFormField),
+    );
+    expect(fivePsField, findsOneWidget);
+    await tester.enterText(fivePsField, 'Synthetic 5Ps summary');
     await tester.tap(find.text('Save draft to secure record'));
     await tester.pumpAndSettle();
 
