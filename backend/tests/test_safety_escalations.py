@@ -152,6 +152,8 @@ def test_rows_cannot_be_deleted_or_rewritten(setup, act, raw):
         raw("DELETE FROM safety_escalations WHERE id = ?", (eid,))
     with pytest.raises(Exception):
         raw("UPDATE safety_escalations SET severity = 'routine_monitoring' WHERE id = ?", (eid,))
+    with pytest.raises(Exception):
+        raw("UPDATE safety_escalations SET acknowledge_by = '2030-01-01T00:00:00+00:00' WHERE id = ?", (eid,))
     client.post(f"/v1/safety-escalations/{eid}/acknowledge")
     client.post(f"/v1/safety-escalations/{eid}/resolve",
                 json={"resolution_code": "monitoring_plan_documented", "documentation_ref": aid})
