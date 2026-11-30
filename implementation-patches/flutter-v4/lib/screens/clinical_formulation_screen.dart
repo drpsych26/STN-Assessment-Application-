@@ -122,6 +122,7 @@ class _ClinicalFormulationScreenState extends State<ClinicalFormulationScreen> {
                 const SizedBox(height: 16),
                 for (final entry in _fieldLabels.entries) ...[
                   TextFormField(
+                    key: ValueKey('formulation-${entry.key}'),
                     controller: _controllers[entry.key],
                     enabled: !_saving && !_saved,
                     minLines: 2,
