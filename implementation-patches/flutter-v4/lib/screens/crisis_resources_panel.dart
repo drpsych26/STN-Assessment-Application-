@@ -46,7 +46,13 @@ class _CrisisResourcesPanelState extends State<CrisisResourcesPanel> {
     final approved = approval['status'] == 'approved' && approval['clinically_approved'] == true;
     final regions = _asMaps(data['regions']);
     final tiers = _asMaps(data['tiers']);
-    final selected = regions.where((r) => r['id'] == _region).firstOrNull;
+    Map<String, dynamic>? selected;
+    for (final region in regions) {
+      if (region['id'] == _region) {
+        selected = region;
+        break;
+      }
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (!approved)
         _card('Provisional crisis information',
