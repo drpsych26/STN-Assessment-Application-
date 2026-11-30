@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 typedef SaveFormulationDraft = Future<void> Function(Map<String, dynamic> payload);
@@ -8,9 +10,11 @@ class ClinicalFormulationScreen extends StatefulWidget {
   const ClinicalFormulationScreen({
     super.key,
     required this.saveDraft,
+    this.initialAssessment,
   });
 
   final SaveFormulationDraft saveDraft;
+  final Map<String, dynamic>? initialAssessment;
 
   @override
   State<ClinicalFormulationScreen> createState() => _ClinicalFormulationScreenState();
@@ -96,6 +100,7 @@ class _ClinicalFormulationScreenState extends State<ClinicalFormulationScreen> {
               padding: const EdgeInsets.all(16),
               children: [
                 _notice(context),
+                if (widget.initialAssessment != null) _importedAssessment(context, widget.initialAssessment!),
                 const SizedBox(height: 16),
                 Text('Diagnostic indication status',
                     style: Theme.of(context).textTheme.titleMedium),
@@ -143,6 +148,26 @@ class _ClinicalFormulationScreenState extends State<ClinicalFormulationScreen> {
           ),
         ),
       );
+
+  Widget _importedAssessment(BuildContext context, Map<String, dynamic> source) {
+    final payload = source['payload'];
+    return Card(
+      child: ExpansionTile(
+        title: const Text('Imported initial assessment context'),
+        subtitle: Text(
+          'Reference: ${source['id']} · ${source['form_version']} · signed off',
+        ),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: SelectableText(
+              const JsonEncoder.withIndent('  ').convert(payload ?? const {}),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _notice(BuildContext context) => Card(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
