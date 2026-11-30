@@ -199,8 +199,9 @@ def _finish(error: Exception | None, result: Any) -> Any:
 
 
 def create(actor: str, org: str, client_id: str, form_id: Any, form_version: Any,
-           payload: dict[str, Any]) -> dict[str, Any]:
+           payload: dict[str, Any], parent_assessment_id: Any = None) -> dict[str, Any]:
     form_id, form_version = _code(form_id, "form_id"), _code(form_version, "form_version")
+    parent_id = None if parent_assessment_id is None else _code(parent_assessment_id, "parent_assessment_id")
     db.dialect()
     assessment_id = str(uuid.uuid4())
     blob = encrypt_payload(payload, _aad(assessment_id, actor))
@@ -216,14 +217,30 @@ def create(actor: str, org: str, client_id: str, form_id: Any, form_version: Any
             error = RecordDisposed(client_id)
             audit.append(conn, actor, "assessment.create", "client", client_id, "rejected_disposed", org=org)
         else:
-            conn.execute(
-                "INSERT INTO assessments (id, org_id, client_id, author_sub, version, parent_id, form_id, form_version, "
-                "state, revision, submission, ciphertext, created_at, updated_at) "
-                "VALUES (?, ?, ?, ?, 1, NULL, ?, ?, ?, 1, 0, ?, ?, ?)",
-                (assessment_id, org, client_id, actor, form_id, form_version, DRAFT, blob, stamp, stamp),
-            )
-            audit.append(conn, actor, "assessment.create", "assessment", assessment_id, "ok", org=org)
-            row = _load(conn, assessment_id, org)
+            parent = _load(conn, parent_id, org) if parent_id is not None else None
+            if parent_id is not None and (
+                parent is None or parent["client_id"] != client_id or parent["disposed_at"] is not None
+            ):
+                error = AssessmentNotFound(parent_id)
+                audit.append(conn, actor, "assessment.create", "assessment", parent_id,
+                             "denied_or_missing", org=org)
+            elif parent_id is not None and (
+                parent["state"] != SIGNED_OFF or parent["form_id"] != "whole_person_initial"
+            ):
+                error = TransitionNotAllowed(
+                    "A Stage 2 formulation must link to a signed-off Whole Person Initial Assessment."
+                )
+                audit.append(conn, actor, "assessment.create", "assessment", parent_id,
+                             "rejected_parent_state", org=org)
+            else:
+                conn.execute(
+                    "INSERT INTO assessments (id, org_id, client_id, author_sub, version, parent_id, form_id, form_version, "
+                    "state, revision, submission, ciphertext, created_at, updated_at) "
+                    "VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, 1, 0, ?, ?, ?)",
+                    (assessment_id, org, client_id, actor, parent_id, form_id, form_version, DRAFT, blob, stamp, stamp),
+                )
+                audit.append(conn, actor, "assessment.create", "assessment", assessment_id, "ok", org=org)
+                row = _load(conn, assessment_id, org)
     return _finish(error, row and _meta(row))
 
 
