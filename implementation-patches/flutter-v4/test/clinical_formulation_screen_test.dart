@@ -7,12 +7,19 @@ void main() {
       (tester) async {
     Map<String, dynamic>? submitted;
     await tester.pumpWidget(MaterialApp(home: ClinicalFormulationScreen(
+      initialAssessment: {
+        "id": "initial-1",
+        "form_version": "v2.6",
+        "payload": {"presenting_problem": "Synthetic initial context"},
+      },
       saveDraft: (payload) async { submitted = payload; },
     )));
     await tester.pumpAndSettle();
 
     expect(find.text('Clinician-led assessment only'), findsOneWidget);
     expect(find.textContaining('does not generate a diagnosis'), findsOneWidget);
+    expect(find.text('Imported initial assessment context'), findsOneWidget);
+    expect(find.textContaining('initial-1'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextFormField, 'Presenting problem'), 'Synthetic presenting concern');
     await tester.enterText(find.widgetWithText(TextFormField, 'Integrated 5Ps formulation'), 'Synthetic 5Ps summary');
     await tester.tap(find.text('Save draft to secure record'));
