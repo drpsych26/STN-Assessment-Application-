@@ -53,7 +53,9 @@ jobs:
           cp "$patch_root/lib/main.dart" lib/main.dart
           mkdir -p lib/screens test
           cp "$patch_root/lib/screens/crisis_resources_panel.dart" lib/screens/crisis_resources_panel.dart
+          cp "$patch_root/lib/api/crisis_resources_api.dart" lib/api/crisis_resources_api.dart
           cp "$patch_root/test/crisis_resources_panel_test.dart" test/crisis_resources_panel_test.dart
+          cp "$patch_root/test/crisis_resources_api_test.dart" test/crisis_resources_api_test.dart
           cp "$patch_root/lib/logic/scoring_engine.dart" lib/logic/scoring_engine.dart
           cp "$patch_root/lib/logic/report_builder.dart" lib/logic/report_builder.dart
           cp "$patch_root/lib/storage/secure_hive.dart" lib/storage/secure_hive.dart
