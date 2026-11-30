@@ -1,35 +1,41 @@
-# Defect register
+# Defect and dependency register
 
-Updated 25 Nov 2026. Evidence = tests executed in this environment (SQLite + PostgreSQL 16 + Redis) and/or GitHub CI on the named PR. Responsible agent: Claude (engineering) unless an owner or clinical action is named.
+**Updated:** 1 December 2026. Status reflects current mainline and repository evidence. "Implemented" is not equivalent to deployed, independently verified or clinically approved.
 
-| ID | Description | Severity | Status | Evidence / PR | Files | Dependency / next step | Verified |
-|---|---|---|---|---|---|---|---|
-| D-01 | Workflow command injection | High | Verified (not present) | `check_workflow_security.py` in CI (#59) | `.github/workflows/*`, `tools/` | — | 25 Nov |
-| D-02 | Untrusted interpolation | High | Verified (not present) | same | same | — | 25 Nov |
-| D-03 | Unpinned actions | High | Verified | #59 app, #14 website; CI rule | workflows | Merge | 25 Nov |
-| D-04 | Audit transaction integrity | High | Verified on main | advisory lock, in-transaction audit | `audit.py`, `db.py` | — | 25 Nov |
-| D-05 | Denial persistence | Medium | Verified on main | refusals audited | modules | — | 25 Nov |
-| D-06 | Live IdP integration | High | **Requires external dependency** | synthetic-token tests only | `auth.py`, `identity_events.py` | Entra tenant; event-relay decision (`IDENTITY-AND-ONBOARDING.md` §5) | — |
-| D-07 | Onboarding and provisional accounts | High | Implemented + Verified (synthetic) | #63: 70 tests | `client_accounts.py`, `clinician_registry.py`, `identity_events.py`, migration 005 | Live tenant; client UI | 25 Nov |
-| D-08 | Attestation reference validation | High | Implemented + Verified | #63: 14 tests | `clinician_registry.py` | Approved register hosts list | 25 Nov |
-| D-09 | PII in audit | High | Verified on main | schema review | `audit.py` | — | 25 Nov |
-| D-10 | Rate limiting | Medium | Verified | Redis tests | `ratelimit.py` | — | 25 Nov |
-| D-11 | CSP `'unsafe-inline'` in prototypes | Medium | Implemented + Verified for scripts | #67: browser workflow run, CI check | `prototype/*.html`, `tools/prototype_strict_csp.py` | `style-src 'unsafe-inline'` remains (low) | 25 Nov |
-| D-12 | SQLite / no-TLS in hosted envs | High | Verified | #59: 9 tests | `db.py`, `main.bicep` | Merge | 25 Nov |
-| D-13 | Backup storage and real restore | High | Implemented (code/IaC); **Blocked** for live restore | #68: dump upload with read-back; restore drill in CI | `audit_export.py`, `evidence-storage.bicep` | Azure subscription + cost approval | 25 Nov (local) |
-| D-14 | Key rotation against Key Vault | Medium | Implemented; **Blocked** live | `rekey.py` tests | `rekey.py`, `crypto.py` | Azure | — |
-| D-15 | Client crisis panel | High | Implemented + Verified; **Requires clinical approval** | #66: Node, backend, browser, axe 0 | `frontend/crisis-panel/`, `crisis_resources.py` | D-SAFE-01; human check of regional numbers | 25 Nov |
-| D-16 | Safety escalation lifecycle | High | Implemented + Verified; **Requires clinical approval** | #59, #64 | `safety_escalations.py` | D-SAFE-01..05 | 25 Nov |
-| D-17 | App repository public | High | **Requires owner action** | API shows public; change refused in-session | — | O-1 | — |
-| D-18 | External immutable audit retention | High | Implemented (code/IaC); **Blocked** live | #68: 9 tests | `audit_export.py`, `evidence-storage.bicep` | Azure + lock decision | 25 Nov (local) |
-| A-02 | Prototypes use `localStorage` | Medium | Open (synthetic UAT only) | — | `prototype/` | Replace with API once client portal exists | — |
-| A-03 | Android job-wide `contents: write` | Medium | Implemented | #62 + CI rule 4 | `android-apk.yml` | One manual build with keystore secrets to confirm | 25 Nov (static) |
-| A-04 | 51 stale branches | Low | Open | — | — | Owner approves cleanup list | — |
-| A-05 | Disposal during unresolved escalation | Medium | Implemented + Verified | #59 | `governance.py` | D-SAFE-06 confirm | 25 Nov |
-| W-01 | Website lists Lifeline as 24/7 | **Critical (safety)** | Implemented; **live until merge** | website #14 | 10 pages | **Owner merge #14** | 25 Nov |
-| W-02 | Website HTTPS certificate / redirect | High | **Requires owner action** | cert `*.github.io` on custom domain | Pages settings | O-2 | — |
-| W-03 | Website publishes `PRIVACY-NOTICE-DRAFT.md` and `README.md` | Medium | Implemented; **live until merge** | website #15, CI build green | `pages.yml` | Owner merge #15 | 25 Nov |
-| W-04 | Website heading order, no canonical/OG, no robots/sitemap/404 | Low | Implemented + Verified | #15, axe 0 on 22 page views | pages | Merge | 25 Nov |
-| W-05 | Website PRs never validated by CI | Low | Implemented + Verified | #15 PR run: build success, deploy skipped | `pages.yml` | Merge | 25 Nov |
-| B-01 | Release decision could never pass (evidence read from the candidate commit) | High | Fixed | #60 | `release-gates.yml` | Merge | 25 Nov |
-| B-02 | JWKS/identity-event audience could equal API audience | High | Prevented by design | #63: fail closed if equal | `identity_events.py` | — | 25 Nov |
+| ID | Description | Severity | Status | Evidence / next action |
+|---|---|---|---|---|
+| D-01 | Workflow command injection | High | Verified absent in reviewed workflows | tools/check_workflow_security.py; keep CI gate |
+| D-02 | Untrusted workflow interpolation | High | Verified absent in reviewed workflows | Same |
+| D-03 | Unpinned third-party actions | High | Implemented | PR #59 and website PR #14 changes in mainline; keep SHA pinning |
+| D-04 | Audit transaction integrity | High | Implemented/tested | Hash-chain and transaction tests; live storage still external |
+| D-05 | Denial/refusal persistence | Medium | Implemented/tested | Audit refusals; review logs for data minimisation |
+| D-06 | Live identity-provider integration | High | Blocked | Entra tenant and event-relay/token-claim decision required |
+| D-07 | Client onboarding and verification | High | Implemented/tested with synthetic fixtures | PR #63 merged; client web UI and live IdP UAT remain |
+| D-08 | Clinician registration attestation | High | Implemented/tested with synthetic fixtures | PR #63 merged; configure exact approved register hosts in staging/production and verify real register records |
+| D-09 | PII in audit | High | Implemented/tested | Maintain content-free audit schema |
+| D-10 | Shared rate limiting | Medium | Implemented/tested | Redis-backed hosted path; live environment not deployed |
+| D-11 | Prototype script CSP | Medium | Implemented/tested for scripts | No inline handlers; hash-pinned scripts. Style attributes remain tracked as low risk |
+| D-12 | Hosted database/TLS enforcement | High | Implemented in code/IaC | Verify in deployed staging |
+| D-13 | Backup storage and real restore | High | Blocked for live verification | Azure subscription, storage deployment and real restore drill required |
+| D-14 | Key rotation against Key Vault | Medium | Implemented in code; live blocked | Azure Key Vault configuration and staging test |
+| D-15 | Client crisis panel | High | Implemented, provisional | Clinical lead approval and human verification of regional numbers required |
+| D-16 | Safety escalation lifecycle | High | Implemented, provisional | D-SAFE-01..06 decisions, live provider, roster and drills required |
+| D-17 / O-1 | Application repository public | High | Requires owner action | Make repository private; review historical public exposure |
+| D-18 | External immutable audit retention | High | Implemented in code/IaC; live blocked | Azure deployment, retention policy decision, lock and read-back verification |
+| A-02 | Prototype localStorage | Medium | Open; synthetic UAT only | Replace with authenticated server-side portal storage |
+| A-03 | Android workflow excessive write permission | Medium | Implemented in mainline | Least-privilege Android workflow; PR #74 CI fix merged |
+| A-04 | Stale development branches | Low | Open | Review and approve branch cleanup; do not delete without owner approval |
+| A-05 | Disposal during unresolved escalation | Medium | Technical block implemented | Privacy officer and clinical lead to confirm D-SAFE-06 policy |
+| W-01 | Incorrect helpline hours | Critical safety | Corrected in website mainline | Website PR #14 merged; periodically reverify source hours |
+| W-02 | Website custom-domain TLS/redirect | High | External verification outstanding | Check DNS, certificate and HTTPS enforcement |
+| W-03 | Website privacy disclosure and processor | Medium | Disclosure improved; approval outstanding | Named privacy officer, legal review, processor and mailbox controls |
+| W-04 | Website accessibility/SEO/404 | Low | Implementation merged | Complete real-device review and independent checks |
+| W-05 | Website PR/deployment validation | Low | Implemented | Website CI/deployment workflow; verify future runs |
+
+## Superseded pull requests
+
+PRs #52, #62, #64, #66, #67, #68, #69, #70, #71 and #72 were closed after their relevant code was reconciled as already present in the integration/phase-3.1 history on main. PR #63 was separately retargeted, reviewed and merged. PR #74 was merged after all five checks passed. Do not treat these closures as missing implementations or merge them again.
+
+## Release boundary
+
+No defect-register status authorises clinical use. G01–G13 remain blocked until evidence and accountable approvals are recorded for the exact release candidate.
