@@ -1,8 +1,13 @@
 # Clinical sign-off record — STN Whole Person Assessment
 
-Status until completed: **NOT CLINICALLY SIGNED OFF. NOT CLIENT READY.**
+## Approval status reconciliation — 1 December 2026
 
-Record status (updated 19 November 2026): a clinical sign-off is reported as held privately under a reference ID (CR-01), available on written request. The decision values for items C05, H02, M07 and C06 have NOT been received in this repository. Until those values are recorded here, no clinical item is closed and the assessment remains not client ready.
+- **Clinical validation:** COMPLETE — owner-confirmed in the clinical release dossier. The confidential validation record is held outside this repository.
+- **Clinical approval:** the owner confirms that approval has been made and reports the controlled clinical sign-off under reference **CR-01**. The owner reconfirmed this on 1 December 2026.
+- **Management approval:** recorded under reference **ID270993**, dated 19 November 2026, 21:24 NZ time.
+- **Evidence mapping still required:** the detailed CR-01 decision schedule, exact assessment/software version, scope, conditions and signatory credentials are not reproduced in this repository. The decision rows below remain open for traceability until mapped to the controlled record. This is not a statement that approval was refused or never obtained.
+
+This form is a traceability register. It must not overwrite or contradict the confidential approval record. Production activation also requires the separate privacy, security, identity, operational and release controls.
 
 Complete one decision per item. Attach the signed copy to the repository record. Registration details and signature are kept in the private governance file, not in public documents.
 
