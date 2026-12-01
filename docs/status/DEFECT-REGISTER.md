@@ -20,7 +20,7 @@
 | D-14 | Key rotation against Key Vault | Medium | Implemented in code; live blocked | Azure Key Vault configuration and staging test |
 | D-15 | Client crisis panel | High | Implemented, provisional | Clinical lead approval and human verification of regional numbers required |
 | D-16 | Safety escalation lifecycle | High | Implemented, provisional | D-SAFE-01..06 decisions, live provider, roster and drills required |
-| D-17 / O-1 | Application repository public | High | Requires owner action | Make repository private; review historical public exposure |
+| D-17 / O-1 | Application repository historical public exposure | High | Repository is now private; historical review remains open | GitHub repository metadata verified private on 1 Dec 2026. Review historical public content/copies and record disposition; visibility change does not erase public history |
 | D-18 | External immutable audit retention | High | Implemented in code/IaC; live blocked | Azure deployment, retention policy decision, lock and read-back verification |
 | A-02 | Prototype localStorage | Medium | Open; synthetic UAT only | Replace with authenticated server-side portal storage |
 | A-03 | Android workflow excessive write permission | Medium | Implemented in mainline | Least-privilege Android workflow; PR #74 CI fix merged |
