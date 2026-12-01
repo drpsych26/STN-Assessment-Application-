@@ -1,6 +1,9 @@
 import "package:flutter/material.dart";
 
 import "../api/api_config.dart";
+import "../api/crisis_resources_api.dart";
+import "../api/transport_platform.dart";
+import "crisis_resources_panel.dart";
 import "clinician/clinician_services.dart";
 import "clinician/clinician_sign_in_screen.dart";
 import "module_screen.dart";
@@ -109,6 +112,28 @@ class HomeScreen extends StatelessWidget {
             ),
           Card(
             child: ListTile(
+              leading: const Icon(Icons.health_and_safety_outlined),
+              title: const Text("Crisis and urgent support"),
+              subtitle: const Text("Public support contacts. Regional details may remain provisional."),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => Scaffold(
+                    appBar: AppBar(title: const Text("Crisis and urgent support")),
+                    body: SafeArea(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(16),
+                        child: CrisisResourcesPanel(loadResources: _loadCrisisResources),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Card(
+            child: ListTile(
               leading: const Icon(Icons.assignment_outlined),
               title: const Text("Whole Person Initial Assessment"),
               subtitle: const Text(
@@ -163,4 +188,17 @@ class HomeScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Public crisis directory requests never include identity tokens.
+/// Without an explicitly configured HTTPS endpoint/transport, show the safe
+/// offline 111/1737 fallback instead of implying the directory loaded.
+Future<Map<String, dynamic>> _loadCrisisResources(String? regionId) {
+  const configuredBase = String.fromEnvironment("STN_CRISIS_API_BASE_URL");
+  if (configuredBase.isEmpty) return Future.error(const TransportUnavailable());
+  final uri = Uri.tryParse(configuredBase);
+  if (uri == null || uri.scheme != "https" || uri.host.isEmpty) {
+    return Future.error(ArgumentError.value(configuredBase, "STN_CRISIS_API_BASE_URL", "An HTTPS URL is required."));
+  }
+  return CrisisResourcesApi(baseUri: uri, transport: createPlatformTransport()).load(regionId);
 }
