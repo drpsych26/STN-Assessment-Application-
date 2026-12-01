@@ -29,6 +29,9 @@ param appInstanceCount = 2
 param dataKeySecretNames = [ 'stn-data-key-1' ]
 param activeDataKeyId = 'stn-data-key-1'
 
+// Enabled only for the instruments with existing implementation and recorded licence status.
+param activeInstrumentIds = 'phq9,gad7'
+
 param oidcIssuer = readEnvironmentVariable('STN_OIDC_ISSUER', '')
 param oidcAudience = readEnvironmentVariable('STN_OIDC_AUDIENCE', '')
 param oidcJwksUrl = readEnvironmentVariable('STN_OIDC_JWKS_URL', '')
