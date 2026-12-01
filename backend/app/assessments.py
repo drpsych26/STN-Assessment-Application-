@@ -216,6 +216,15 @@ def create(actor: str, org: str, client_id: str, form_id: Any, form_version: Any
         elif client["disposed_at"] is not None:
             error = RecordDisposed(client_id)
             audit.append(conn, actor, "assessment.create", "client", client_id, "rejected_disposed", org=org)
+        elif (
+            (form_id == "second_stage_clinical_formulation" and parent_id is None)
+            or (parent_id is not None and form_id != "second_stage_clinical_formulation")
+        ):
+            error = TransitionNotAllowed(
+                "A Stage 2 formulation must link to a signed-off Whole Person Initial Assessment."
+            )
+            audit.append(conn, actor, "assessment.create", "assessment", parent_id,
+                         "rejected_parent_pairing", org=org)
         else:
             parent = _load(conn, parent_id, org) if parent_id is not None else None
             if parent_id is not None and (
