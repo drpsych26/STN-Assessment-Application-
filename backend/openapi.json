@@ -3641,6 +3641,90 @@
           }
         }
       }
+    },
+    "/v1/scoring/assessments/{assessment_id}/{instrument_id}": {
+      "post": {
+        "tags": [
+          "scoring"
+        ],
+        "summary": "Score Into Assessment",
+        "description": "Score a permitted instrument and persist responses and result in the owning clinician's encrypted draft assessment. Refuses non-draft assessments; uses revision checks. Production clinical-record workflows use this endpoint.",
+        "operationId": "score_into_assessment_v1_scoring_assessments__assessment_id___instrument_id__post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "assessment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Assessment Id"
+            }
+          },
+          {
+            "name": "instrument_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Instrument Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "responses"
+                ],
+                "properties": {
+                  "responses": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 3
+                    },
+                    "title": "Responses"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Score persisted to encrypted assessment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Assessment not found or not visible to this clinician"
+          },
+          "409": {
+            "description": "Assessment is not a draft or its revision changed"
+          },
+          "422": {
+            "description": "Invalid instrument response"
+          },
+          "503": {
+            "description": "Instrument inactive or record storage unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
