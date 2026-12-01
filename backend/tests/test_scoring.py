@@ -91,3 +91,102 @@ def test_api_roles_activation_and_audit(backend, act, on, raw, monkeypatch):
     assert client.post("/v1/scoring/phq9", json={"responses": {}}).status_code == 503
     rows = raw("SELECT action, outcome FROM audit_events WHERE action LIKE ?", ("scoring.%",))
     assert ("scoring.phq9", "ok_complete") in [tuple(r) for r in rows]
+
+
+def test_record_bound_scoring_persists_encrypted_assessment_and_audit(backend, act, on, raw):
+    act("clin-score-record", "clinician")
+    created_client = client.post("/v1/clients", json={"display_code": "SYN-SCORE-01"})
+    assert created_client.status_code == 201, created_client.text
+    client_id = created_client.json()["id"]
+    created_assessment = client.post(
+        "/v1/assessments",
+        json={
+            "client_id": client_id,
+            "form_id": "whole_person_initial",
+            "form_version": "v2.6",
+            "payload": {"presenting_problem": "Synthetic assessment", "clinical_measure_results": []},
+        },
+    )
+    assert created_assessment.status_code == 201, created_assessment.text
+    assessment_id = created_assessment.json()["id"]
+
+    response = client.post(
+        f"/v1/scoring/assessments/{assessment_id}/phq9",
+        json={"responses": answers("phq9", 9, 11)},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["measure_result"]["result"]["total"] == 11
+    assert body["assessment_revision"] == 2
+
+    stored = client.get(f"/v1/assessments/{assessment_id}")
+    assert stored.status_code == 200, stored.text
+    results = stored.json()["payload"]["clinical_measure_results"]
+    assert len(results) == 1
+    assert results[0]["instrument_id"] == "phq9"
+    assert results[0]["responses"] == answers("phq9", 9, 11)
+    assert results[0]["result"]["severity_band"] == "moderate"
+    rows = raw("SELECT action, object_type, record_id, outcome FROM audit_events WHERE action = ?",
+               ("scoring.phq9",))
+    assert ("scoring.phq9", "assessment", assessment_id, "ok_complete") in [tuple(r) for r in rows]
+
+
+def test_record_bound_scoring_rolls_back_if_scoring_audit_append_fails(backend, act, on, monkeypatch):
+    from app import assessments as assessment_records
+
+    act("clin-score-audit-rollback", "clinician")
+    created_client = client.post("/v1/clients", json={"display_code": "SYN-SCORE-ROLLBACK"})
+    client_id = created_client.json()["id"]
+    created_assessment = client.post(
+        "/v1/assessments",
+        json={
+            "client_id": client_id,
+            "form_id": "whole_person_initial",
+            "form_version": "v2.6",
+            "payload": {"presenting_problem": "Synthetic assessment", "clinical_measure_results": []},
+        },
+    )
+    assessment_id = created_assessment.json()["id"]
+    original_append = assessment_records.audit.append
+
+    def fail_scoring_event(conn, actor, action, object_type, record_id, outcome, **kwargs):
+        if action == "scoring.phq9":
+            raise RuntimeError("synthetic audit-store failure")
+        return original_append(conn, actor, action, object_type, record_id, outcome, **kwargs)
+
+    monkeypatch.setattr(assessment_records.audit, "append", fail_scoring_event)
+    response = client.post(
+        f"/v1/scoring/assessments/{assessment_id}/phq9",
+        json={"responses": answers("phq9", 9, 11)},
+    )
+    assert response.status_code == 500
+
+    monkeypatch.setattr(assessment_records.audit, "append", original_append)
+    stored = client.get(f"/v1/assessments/{assessment_id}")
+    assert stored.status_code == 200
+    assert stored.json()["revision"] == 1
+    assert stored.json()["payload"]["clinical_measure_results"] == []
+
+
+def test_record_bound_scoring_refuses_submitted_assessment(backend, act, on):
+    act("clin-score-submitted", "clinician")
+    created_client = client.post("/v1/clients", json={"display_code": "SYN-SCORE-02"})
+    client_id = created_client.json()["id"]
+    created_assessment = client.post(
+        "/v1/assessments",
+        json={
+            "client_id": client_id,
+            "form_id": "whole_person_initial",
+            "form_version": "v2.6",
+            "payload": {"presenting_problem": "Synthetic assessment"},
+        },
+    )
+    assessment_id = created_assessment.json()["id"]
+    submitted = client.post(f"/v1/assessments/{assessment_id}/submit", json={})
+    assert submitted.status_code == 200, submitted.text
+
+    response = client.post(
+        f"/v1/scoring/assessments/{assessment_id}/phq9",
+        json={"responses": answers("phq9", 9, 11)},
+    )
+    assert response.status_code == 409
