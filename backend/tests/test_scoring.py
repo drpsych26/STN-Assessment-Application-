@@ -126,7 +126,7 @@ def test_record_bound_scoring_persists_encrypted_assessment_and_audit(backend, a
     assert results[0]["instrument_id"] == "phq9"
     assert results[0]["responses"] == answers("phq9", 9, 11)
     assert results[0]["result"]["severity_band"] == "moderate"
-    rows = raw("SELECT action, resource_type, resource_id, outcome FROM audit_events WHERE action = ?",
+    rows = raw("SELECT action, object_type, record_id, outcome FROM audit_events WHERE action = ?",
                ("scoring.phq9",))
     assert ("scoring.phq9", "assessment", assessment_id, "ok_complete") in [tuple(r) for r in rows]
 
