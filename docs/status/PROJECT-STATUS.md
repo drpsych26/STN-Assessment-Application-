@@ -1,7 +1,7 @@
 # STN project status (authoritative)
 
 **Updated:** 1 December 2026, NZDT  
-**Current main:** 9648dbe8bec2554b9a451c56be67ce1fe6f3c499  
+**Current main at reconciliation:** `11d5347d12241c43b01e556504a2a3126faf080b`  
 **Development:** ACTIVE — engineering, testing and documentation may continue.  
 **Release:** NOT AUTHORISED for identifiable client data, clinical production use, pilot use or production deployment. Synthetic data only.
 
@@ -35,12 +35,13 @@ All listed PRs are draft and unmerged.
 | PR | Current state | Verification and review notes |
 |---|---|---|
 | #78 — Native Flutter crisis panel | Closed as superseded by merged PR #85. |
-| #83 — Persist screening results in encrypted assessment records | Draft; latest head `28e47189cb451effc5e7d2ae4051d602194358e8`. | Adds encrypted record-bound scoring, audit rollback and ownership-before-scoring regression coverage. Latest CI: static quality and infrastructure passed; API, Flutter web and verification were still running at handover. Instruments remain inactive by default. |
-| #84 — Duplicate scoring rebase | Closed as superseded by PR #83; its Stage 2 test-coverage regression was not carried forward. |
+| #83 — Persist screening results in encrypted assessment records | Closed as stale-base; changes rebased into #88. |
+| #84 — Duplicate scoring rebase | Closed; overlapping implementation and Stage 2 coverage regression not carried forward. |
 | #85 — Integrate crisis support panel into Flutter navigation | Merged as `11d5347d12241c43b01e556504a2a3126faf080b`. | Static quality, Flutter web, prototype checks, Android debug build and clinician API variant all passed. Crisis register remains provisional; no automated risk classification, alerting or emergency dispatch was introduced. |
-| #86 — Reconcile STN status, handover and release evidence | Draft; this documentation-only reconciliation | No product behaviour changes. Required checks must pass on the latest documentation commit before merge. |
+| #88 — Record-bound scoring and ownership check | Draft; latest-main rebase, head `9c23a19704a701bf6aaf74acb918e6cb02cc4ea9`. | API, static and verification workflows running; full CI required before merge. |
+| #86 — Reconcile STN status, handover and release evidence | Draft; this documentation-only reconciliation | Updates the current PR/merge state and owner-confirmed external approval position. Required checks must pass on the latest documentation commit before merge. |
 
-PR #83 leaves `STN_ACTIVE_INSTRUMENTS` empty by default. The owner confirms the instrument approvals are held externally; exact approved versions, permissions and scoring reference cases still need mapping to G05 for the release candidate. Do not activate instruments merely because CI is green.
+PR #88 leaves `STN_ACTIVE_INSTRUMENTS` empty by default. The owner confirms the instrument approvals are held externally; exact approved versions, permissions and scoring reference cases still need mapping to G05 for the release candidate. Do not activate instruments merely because CI is green.
 
 ## 4. Public website and custom domain
 
