@@ -1,61 +1,65 @@
 # STN project status (authoritative)
 
 **Updated:** 1 December 2026, NZDT  
-**Current main:** 8ac1efd48bc54a80e35d640808bb8fe4051085c2  
-**Release status:** NOT clinically signed off · NOT client ready · production clinical release NOT AUTHORISED.
+**Current main at reconciliation:** `11d5347d12241c43b01e556504a2a3126faf080b`  
+**Development:** ACTIVE — engineering, testing and documentation may continue.  
+**Release:** NOT AUTHORISED for identifiable client data, clinical production use, pilot use or production deployment. Synthetic data only.
 
-This supersedes the 25 November snapshot. It records repository evidence inspected on 1 December; it does not claim live cloud, identity-provider, domain, clinical or privacy verification.
+This snapshot reconciles GitHub repository metadata, current mainline CI, open pull requests, the release-readiness register and the website deployment record. It does not claim live Azure, identity-provider, DNS, TLS, privacy or external clinical-evidence verification.
 
-## 1. Verified changes since the previous snapshot
+## 1. Repository and environment state
 
-| Change | State | Evidence |
+- The assessment repository is **PRIVATE** in current GitHub repository metadata as checked on 1 December 2026. Earlier public exposure remains a separate review item; changing visibility does not remove public history or copies.
+- The STN-Website repository remains the separate public website repository.
+- GitHub reports protected=false for main in both repositories. The website repository's rulesets endpoint returned an empty list; private assessment-repository ruleset inspection was unavailable on the current GitHub plan. Treat branch protection as an owner verification/configuration task; no repository settings were changed.
+- No production clinical environment, live identity provider, production database or approved notification service is evidenced as deployed.
+- Use synthetic data only. Do not place identifiable client or health information, production credentials, signing keys or confidential approval records in source control, issues, CI or chat.
+
+## 2. Current mainline CI evidence
+
+Current main is 9648dbe8bec2554b9a451c56be67ce1fe6f3c499. The four latest push-triggered workflows for this exact commit completed successfully:
+
+| Workflow | Run | Result | Scope |
+|---|---:|---|---|
+| Static quality | 46563210032 | PASS | Workflow/action security, strict CSP, browser and follow-up regression tests, crisis-register drift, source syntax and synthetic UAT packaging |
+| API foundation | 46563209938 | PASS | SQLite, Redis and PostgreSQL API tests; synthetic container/runtime checks; dependency/security scan; synthetic backup/restore test |
+| Flutter web validation | 46563210204 | PASS | Source archive integrity, format, analysis, unit/widget tests and web build |
+| Verification | 46563209934 | PASS | Prototype regression, default Android debug build and clinician API debug variant using synthetic configuration |
+
+These are engineering checks. The synthetic CI backup/restore test is not a restore drill against a deployed target environment. Green CI does not pass any clinical, privacy, security, operational or production release gate.
+
+## 3. Open application pull requests
+
+All listed PRs are draft and unmerged.
+
+| PR | Current state | Verification and review notes |
 |---|---|---|
-| Stage 1 security/audit remediation | Merged | PR #59 |
-| G01–G13 evidence-based release gate engine | Merged | PR #60 |
-| Android Gradle cache and bounded HTTP 429 retry | Merged | PR #74; five CI checks passed |
-| Clinician registration allow-list hardening | Merged | PR #63; eleven CI checks passed |
-| Security reporting policy | Merged | PR #73 |
-| Website helpline correction | Merged | Website PR #14 |
-| Website disclosure/deployment-readiness corrections | Merged | Website PR #22 |
-| Website Pages deployment record | Merged | Website PR #23 |
+| #78 — Native Flutter crisis panel | Closed as superseded by merged PR #85. |
+| #83 — Persist screening results in encrypted assessment records | Closed as stale-base; changes rebased into #88. |
+| #84 — Duplicate scoring rebase | Closed; overlapping implementation and Stage 2 coverage regression not carried forward. |
+| #85 — Integrate crisis support panel into Flutter navigation | Merged as `11d5347d12241c43b01e556504a2a3126faf080b`. | Static quality, Flutter web, prototype checks, Android debug build and clinician API variant all passed. Crisis register remains provisional; no automated risk classification, alerting or emergency dispatch was introduced. |
+| #88 — Record-bound scoring and ownership check | Draft; latest-main rebase, head `9c23a19704a701bf6aaf74acb918e6cb02cc4ea9`. | API, static and verification workflows running; full CI required before merge. |
+| #86 — Reconcile STN status, handover and release evidence | Draft; this documentation-only reconciliation | Updates the current PR/merge state and owner-confirmed external approval position. Required checks must pass on the latest documentation commit before merge. |
 
-PRs #52, #62, #64, #66–#72 were closed as superseded after their relevant changes were found in the integration/phase-3.1 history on main. PR #63 was retargeted to main, its five remaining changes reviewed, all eleven checks passed, and it was merged. No application PRs were open at the time of this snapshot.
+PR #88 leaves `STN_ACTIVE_INSTRUMENTS` empty by default. The owner confirms the instrument approvals are held externally; exact approved versions, permissions and scoring reference cases still need mapping to G05 for the release candidate. Do not activate instruments merely because CI is green.
 
-## 2. Platform surfaces
+## 4. Public website and custom domain
 
-| Surface | Evidence-based state | Remaining work |
-|---|---|---|
-| Public website | Website repository reports successful Pages deployment on 28 Nov 2026, deployed commit e52843b45dd0dd5147bb2abbf114adeb25eedacd | Independently verify public DNS, TLS certificate, HTTP-to-HTTPS redirect and live pages. Privacy officer and final privacy notice approval remain outstanding. |
-| Application repository | PUBLIC, contrary to SECURITY.md | Owner must change visibility to private. Historical public exposure cannot be undone merely by changing visibility. |
-| Backend | FastAPI routes/services for clinician records, assessments, review, audit, identity events, client invitation/onboarding, notifications, crisis resources, scoring and observability are present on main | Latest post-merge verification/API foundation workflows were still running when checked. Live services are not deployed. |
-| Client portal | Backend supports invitation claim, account status, acknowledgements and own assessment metadata. API contract exists. | No frontend/client-portal implementation or same-origin portal mount found. Profile, client documents, questionnaires and care-plan routes in the contract are not all present in current route modules. |
-| Clinician portal | API and Flutter clinician sign-in/review screens exist in implementation patches; default app remains offline/demo unless explicitly configured | No complete web clinician portal. Real IdP integration and live clinician UAT are absent. |
-| Administrator portal | Administrative APIs exist for account/registration oversight, privacy lifecycle and notification metadata | No complete web administrator portal. |
-| Assessment engine | Browser prototypes and Flutter source/patches exist; Stage 1 and scoring foundations are present. PHQ-9/GAD-7 scoring remains inactive by default. | Complete two-stage end-to-end workflow, source-to-screen-to-rule-to-test-to-report traceability, approved content and clinician UAT. |
-| Crisis resources | Public crisis register and web component exist; content remains provisional | Clinical approval and human verification of regional numbers required. |
-| Notifications | Transactional outbox, retries and provider abstraction exist; sending remains disabled without an approved provider | Provider, sender domain, operational roster, dispatch schedule and delivery tests. |
-| Infrastructure | Azure Bicep and deployment workflows exist; evidence storage is opt-in/off by default | No confirmed Azure subscription, Entra tenant, deployed staging environment or live restore evidence. |
+- Latest GitHub Pages deployment succeeded on 1 December 2026: run 46556836261, commit e23bf4b8f9b62e2c2beabd1af28e799bc4e72b9e. Both build and deploy jobs passed.
+- Website issue #24 remains open. The deployment result confirms the GitHub Pages deployment job, not public DNS, certificate validity, HTTP-to-HTTPS redirection or live-page availability.
+- The website README records the intended apex A records 185.199.108.153, 185.199.109.153, 185.199.110.153 and 185.199.111.153, with www CNAME to drpsych26.github.io. The repository's custom Actions publishing workflow requires the custom domain to be checked in GitHub Pages settings; the root CNAME file alone is not proof.
+- No independently captured DNS answers, certificate details, redirect chain or desktop/mobile external test evidence is attached. Do not change registrar records without confirming the authoritative DNS zone and current GitHub Pages settings.
 
-## 3. Current CI evidence
+## 5. Clinical, privacy, security and operational dependencies
 
-- PR #74: five checks passed before merge.
-- PR #63: eleven checks passed before merge.
-- Main commit 8ac1efd48bc54a80e35d640808bb8fe4051085c2: infrastructure validation and static quality passed; verification, API foundation and Flutter web validation were still running when inspected.
-- Historical suite result at the previous development stack: 500 passed, 4 skipped. Do not present that as the completed post-1-December main run.
+- The owner confirms that clinical validation and external clinical/governance/instrument/privacy/security/operational approvals are complete under controlled reference CR-01. This is recorded as owner-confirmed; the external signed artifacts are not copied into this repository. Technical implementation and exact-release-version evidence mapping remain.
+- D-SAFE-01 through D-SAFE-06 are owner-reported as covered by the external approval package. The remaining tasks are to implement the approved decisions and verify out-of-hours handling, notification delivery, escalation timing, human response and disposal controls in the intended environment.
+- The crisis resources register and panel remain provisional pending clinical approval and human verification of regional contacts. Notification sending remains disabled; there is no approved live provider, roster or response drill.
+- PHQ-9 and GAD-7 scoring code exists but is inactive by default. Other listed instruments remain unimplemented pending permissions and approved versions. No threshold, severity band, risk classification or escalation rule is changed by this status update.
+- Remaining production evidence includes client onboarding UI and UAT; live Entra/MFA/RBAC; production database and tenant isolation; privacy impact assessment and approved notices; independent penetration testing and residual-risk disposition; deployed backup/restore; approved Azure infrastructure and monitoring; clinician UAT; accessibility/cultural-safety review; and an exact-commit signed go/no-go.
 
-## 4. Release gates
+## 6. G01–G13 release decision
 
-The G01–G13 engine is merged. release/evidence/current.json remains empty; all gates therefore remain BLOCKED. See RELEASE-READINESS.md.
+release/evidence/current.json is empty. The evidence engine derives status from valid evidence for one exact release commit; no gate is to be marked passed manually. **G01–G13 remain BLOCKED.** The release-readiness register is the detailed gate-by-gate source of truth.
 
-## 5. Highest-priority remaining work
-
-1. Owner action: make the application repository private.
-2. Complete and test the client portal, including only endpoints that are implemented and approved.
-3. Build clinician and administrator web interfaces.
-4. Complete Flutter integration and full device UAT.
-5. Implement and verify identity-provider integration, notification delivery and staging infrastructure when owner credentials/resources are available.
-6. Complete privacy, security, clinical and operational evidence.
-7. Independently verify website DNS/TLS/redirect and complete privacy-officer/notice actions.
-8. Populate release evidence only from real, attributable, version-specific evidence; do not self-approve gates.
-
-**Boundary:** Engineering implementation and CI success do not constitute clinical validation, legal compliance, deployment, or authority to process identifiable health information.
+**Boundary:** Engineering implementation and successful synthetic CI do not constitute clinical approval, legal compliance, production deployment or authority to process identifiable health information.
