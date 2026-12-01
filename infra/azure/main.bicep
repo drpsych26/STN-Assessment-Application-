@@ -101,6 +101,9 @@ param oidcRoleMap string = ''
 param oidcOrgClaim string = ''
 param mfaAcrsValues string = ''
 
+@description('Comma-separated instrument ids approved for activation in this environment. Empty by default; never activate instruments in staging unless explicitly required.')
+param activeInstrumentIds string = ''
+
 @description('Audience of identity-provider verification events (must differ from oidcAudience). Empty disables the events endpoint (503).')
 param idpEventAudience string = ''
 
@@ -335,6 +338,7 @@ var optionalApiSettings = {
   STN_OIDC_ROLE_MAP: oidcRoleMap
   STN_OIDC_ORG_CLAIM: oidcOrgClaim
   STN_MFA_ACRS_VALUES: mfaAcrsValues
+  STN_ACTIVE_INSTRUMENTS: activeInstrumentIds
   STN_IDP_EVENT_AUDIENCE: idpEventAudience
   STN_TERMS_VERSION: termsVersion
   STN_PRIVACY_NOTICE_VERSION: privacyNoticeVersion
