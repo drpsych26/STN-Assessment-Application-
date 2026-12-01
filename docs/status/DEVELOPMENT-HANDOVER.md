@@ -8,7 +8,7 @@
 
 - Assessment repository metadata is PRIVATE as of 1 December 2026. Earlier public exposure remains a separate historical-exposure review; visibility change does not erase history.
 - Website repository remains public and separate.
-- Main branch metadata reports protected=false in both repositories. Website rulesets are empty; private assessment-repository rulesets could not be inspected on the current GitHub plan. Owner action: configure and verify required PR reviews/status checks and disable force-push/deletion; no branch settings were changed.
+- Main branch metadata reports protected=false in both repositories. Website rulesets are empty; private assessment-repository rulesets could not be inspected on the current GitHub plan. Owner action: verify plan eligibility, then configure required PR reviews/status checks and disable force-push/deletion, or document an alternative control; no branch settings were changed.
 - Current main static-quality, API foundation, Flutter web and verification workflows all passed on 9648dbe8bec2554b9a451c56be67ce1fe6f3c499:
   - Static quality: 46563210032
   - API foundation: 46563209938
