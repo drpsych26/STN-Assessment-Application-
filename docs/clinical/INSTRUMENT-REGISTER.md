@@ -1,6 +1,6 @@
 # Assessment instrument register
 
-**Status (1 Dec 2026):** server-side scoring is implemented for PHQ-9 and GAD-7 only. **No instrument is activated** (`STN_ACTIVE_INSTRUMENTS` is empty by default). The owner reports that required external approvals, including instrument approvals/permissions, are complete and held in controlled external records under private clinical reference CR-01. These permissions have not been independently verified in this repository. The repository currently implements scoring only for PHQ-9 and GAD-7; other listed instruments remain unimplemented. Exact approved versions, digital reproduction/scoring rights, permission evidence and scoring specifications must be indexed and checked before implementation or activation. This register is not a substitute for the external permissions.
+**Status (25 Nov 2026):** server-side scoring is implemented for PHQ-9 and GAD-7 only. **No instrument is activated** (`STN_ACTIVE_INSTRUMENTS` is empty by default). Activation is a clinical-governance decision (release gate G05) and needs the clinical lead's approval.
 
 | Instrument | Licence (verified 25 Nov 2026) | Scoring implemented | Notes |
 |---|---|---|---|
@@ -23,3 +23,12 @@ Engineering rules (`backend/app/scoring.py`, tests `test_scoring.py`):
 - Scoring is stateless; each call writes an audit event (instrument and outcome only).
 
 Tests check every band boundary against the published cut points (PHQ-9: 0, 4, 5, 9, 10, 14, 15, 19, 20, 27; GAD-7: 0, 4, 5, 9, 10, 14, 15, 21). These are synthetic worked examples, not a clinical validation study.
+
+
+## Record-bound scoring API
+
+The record-bound endpoint is `POST /v1/scoring/assessments/{assessment_id}/{instrument_id}`. It stores the supplied responses and the computed screening result in the encrypted payload of the owning clinician's draft assessment, increments the assessment revision, and records an instrument-specific audit event against that assessment. It refuses non-draft records and uses the existing optimistic revision check to prevent lost updates.
+
+The legacy `POST /v1/scoring/{instrument_id}` endpoint remains stateless for compatibility. It must not be used as the production clinical-record workflow because it does not attach the result to a client assessment.
+
+Record-bound persistence does not activate an instrument. `STN_ACTIVE_INSTRUMENTS` remains empty by default; activation is controlled separately by the approved release configuration and gate G05.
