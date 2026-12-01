@@ -1,6 +1,6 @@
 # Safety escalation matrix and crisis contact register
 
-**Status: APPROVAL REPORTED — VERSIONED EVIDENCE MAPPING PENDING.** The owner confirms clinical approval has been made under confidential reference CR-01. This file's current tier definitions, acknowledgement windows, resolution codes, after-hours pathway and response ownership are not yet individually mapped to that approval record. Until the approved decision schedule is reconciled against this exact version and operational coverage is verified, treat these values as provisional and do not enable client-facing escalation or imply live monitoring.
+**Status: APPROVAL REPORTED — VERSIONED EVIDENCE MAPPING PENDING.** The owner confirms the safety and operational approvals are complete and held externally under the controlled approval records, including clinical sign-off reference CR-01. This file's current tier definitions, acknowledgement windows, resolution codes, after-hours pathway and response ownership still need to be indexed against the approved decision schedule for this exact software version. That is evidence traceability, not a request for another approval. Live notification delivery, staffed roster coverage, timeout/fallback behaviour and human-response drills must still be technically verified before the software represents them as operational.
 
 Implementation: `backend/app/safety_escalations.py`, routes under `/v1/safety-escalations`, schema `backend/app/migrations/*/004_safety_escalations.sql`, tests `backend/tests/test_safety_escalations.py`.
 
