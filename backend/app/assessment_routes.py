@@ -68,7 +68,7 @@ async def create_assessment(request: Request, identity: dict = Depends(clinician
     if not isinstance(client_id, str) or not client_id:
         raise HTTPException(422, "'client_id' is required.")
     return _call(svc.create, identity["sub"], identity["org"], client_id, body.get("form_id"),
-                 body.get("form_version"), _object(body, "payload"))
+                 body.get("form_version"), _object(body, "payload"), body.get("parent_assessment_id"))
 
 
 @router.get("/v1/clients/{client_id}/assessments")

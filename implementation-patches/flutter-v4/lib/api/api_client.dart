@@ -49,6 +49,21 @@ class ApiClient {
   Future<Map<String, dynamic>> assessment(String id) async =>
       _object(await _call("GET", ["v1", "assessments", id]));
 
+  Future<Map<String, dynamic>> createAssessment({
+    required String clientId,
+    required String formId,
+    required String formVersion,
+    required Map<String, Object?> payload,
+    String? parentAssessmentId,
+  }) async =>
+      _object(await _call("POST", ["v1", "assessments"], {
+        "client_id": clientId,
+        "form_id": formId,
+        "form_version": formVersion,
+        "payload": payload,
+        if (parentAssessmentId != null) "parent_assessment_id": parentAssessmentId,
+      }));
+
   Future<List<Map<String, dynamic>>> safetyFlags(String id) async =>
       _list(await _call("GET", ["v1", "assessments", id, "safety-flags"]));
 

@@ -51,6 +51,9 @@ jobs:
           flutter create --platforms=web .
           patch_root="../../../implementation-patches/flutter-v4"
           cp "$patch_root/lib/main.dart" lib/main.dart
+          mkdir -p lib/screens test
+          cp "$patch_root/lib/screens/clinical_formulation_screen.dart" lib/screens/clinical_formulation_screen.dart
+          cp "$patch_root/test/clinical_formulation_screen_test.dart" test/clinical_formulation_screen_test.dart
           cp "$patch_root/lib/logic/scoring_engine.dart" lib/logic/scoring_engine.dart
           cp "$patch_root/lib/logic/report_builder.dart" lib/logic/report_builder.dart
           cp "$patch_root/lib/storage/secure_hive.dart" lib/storage/secure_hive.dart
