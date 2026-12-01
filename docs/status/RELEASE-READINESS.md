@@ -12,8 +12,8 @@ The evidence-validated release-gate engine (PR #60) is merged to main. It derive
 | G03 | Authentication and permissions verified | BLOCKED | Live Entra tenant/app registrations; MFA/role configuration; security-lead review and production-like tests |
 | G04 | Clinical workflows validated | BLOCKED — evidence mapping | Clinical validation owner-confirmed complete (private record CR-01); map approved assessment version and validation scope to exact candidate commit; complete clinician UAT and version-specific traceability |
 | G05 | Assessment scoring verified | BLOCKED | Owner confirms instrument approvals/permissions are held externally; verify exact approved versions and scoring reference cases. PHQ-9/GAD-7 are implemented; other listed instruments are not implemented. |
-| G06 | Safety escalation verified | BLOCKED | D-SAFE-01..05 decisions; approved crisis wording and regional numbers; live notification provider; roster, timeout, fallback and human-response drills |
-| G07 | Privacy review | BLOCKED | Index the externally approved NZ PIA/data-flow/hosting and processor records; obtain privacy-officer and clinical-lead confirmation of D-SAFE-06 (record disposal remains blocked during unresolved escalations); verify implemented notices, consent, retention, access/correction and disposal workflows against the approved scope |
+| G06 | Safety escalation verified | BLOCKED — implementation/operations evidence | Owner confirms D-SAFE-01..06 decisions are covered by the external approval package. Implement the approved crisis wording and escalation configuration; verify regional contacts; configure the approved live notification provider, roster, timeout/fallback and human-response drills in the target environment |
+| G07 | Privacy review | BLOCKED — technical evidence mapping | Owner confirms the external privacy approval package, including D-SAFE-06, is complete. Index controlled NZ PIA/data-flow/hosting and processor records by reference and hash; verify implemented notices, consent, retention, access/correction and unresolved-escalation disposal controls against the approved scope |
 | G08 | Independent penetration test | BLOCKED | Index the independent external test report and verify all critical/high findings, remediation and residual-risk disposition against this candidate |
 | G09 | Critical/high defects closed | BLOCKED | Review historical repository exposure after visibility was changed to private; verify main-branch review/status-check protections; resolve website domain security, live identity/storage gaps and critical/high defect-register items |
 | G10 | Backup and restore verified | BLOCKED | Deployed staging backup; real restore drill; recovery objectives and integrity evidence |
@@ -29,6 +29,8 @@ The evidence-validated release-gate engine (PR #60) is merged to main. It derive
 - Security scanning (pip-audit and Bandit) is present in mainline history.
 - Website Pages deployment succeeded on 1 December 2026 (run 46556836261, commit e23bf4b8f9b62e2c2beabd1af28e799bc4e72b9e); public DNS/TLS/redirect and live-page checks remain unverified.
 - Main commit 9648dbe8bec2554b9a451c56be67ce1fe6f3c499 passed static quality (46563210032), API foundation (46563209938), Flutter web (46563210204) and verification (46563209934). These synthetic engineering checks do not pass G01–G13.
+- PR #85 crisis panel integration merged as `11d5347d12241c43b01e556504a2a3126faf080b` after all static, Flutter web, Android and clinician API CI checks passed.
+- PR #83 now includes the ownership-before-scoring fix and regression test. Latest head `28e47189cb451effc5e7d2ae4051d602194358e8`; static quality and infrastructure checks passed, remaining API/Flutter/verification checks were in progress at last inspection.
 
 ## Release evidence rules
 
@@ -42,8 +44,8 @@ The evidence-validated release-gate engine (PR #60) is merged to main. It derive
 
 ## Approval status reconciliation — 1 December 2026
 
-The owner reports that all required external approvals—including clinical, governance, instrument, privacy, security and operational approvals—are complete and held in controlled external records (private reference CR-01). This repository does not contain the signed artifacts or independently verify their signatories, scope or exact-version applicability. The clinical release dossier records validation as owner-confirmed complete. Earlier status text is reconciled as follows: the owner reports that approvals exist, while independent verification and exact-release evidence mapping remain outstanding.
+The owner confirms that all required external approvals—including clinical, governance, instrument, privacy, security and operational approvals—are complete and held in controlled external records (private reference CR-01). No confidential signed documents are copied into this repository. The remaining work is technical implementation, controlled evidence indexing by reference/hash, and mapping the approved scope and versions to the exact release candidate.
 
-The CR-01 schedule and other external approval records are not in this repository. G04 and G12 therefore remain evidence-gated until the controlled records are indexed against the exact candidate version and their scope, conditions and approver details are verified. This is evidence traceability, not a request for new approval and not a claim that approval was never given.
+The CR-01 schedule and other external approval records remain in the controlled external store. G04 and G12 remain evidence-gated until references, hashes, scope and approved versions are mapped to the exact candidate. This is traceability and technical verification, not a request for new approval.
 
 **No production gate is passed by this document.** Clinical approval does not replace privacy, security, identity, instrument permission, infrastructure, recovery, operational response or final release evidence.
