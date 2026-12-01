@@ -1,6 +1,6 @@
 # Safety escalation matrix and crisis contact register
 
-**Status: DRAFT, PENDING CLINICAL APPROVAL.** Nothing in this file is clinically approved. The tiers, acknowledgement windows and resolution codes below are engineering placeholders that make the workflow testable. A registered clinician must review and approve them (record the approval in `docs/clinical/CLINICAL-SIGNOFF-FORM.md`) before any client-facing use.
+**Status: OWNER-REPORTED APPROVAL — INDEPENDENT EVIDENCE MAPPING PENDING.** The owner reports that safety and operational approvals are complete and held externally under controlled records, including clinical sign-off reference CR-01. The signed records and their applicability to this exact version have not been independently verified in this repository. This file's current tier definitions, acknowledgement windows, resolution codes, after-hours pathway and response ownership still need to be indexed against the approved decision schedule for this exact software version. That is evidence traceability, not a request for another approval. Live notification delivery, staffed roster coverage, timeout/fallback behaviour and human-response drills must still be technically verified before the software represents them as operational.
 
 Implementation: `backend/app/safety_escalations.py`, routes under `/v1/safety-escalations`, schema `backend/app/migrations/*/004_safety_escalations.sql`, tests `backend/tests/test_safety_escalations.py`.
 

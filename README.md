@@ -271,7 +271,7 @@ The mobile application is built with Flutter. The repository includes applicatio
 
 ## Production release gate
 
-Clinical validation is NOT recorded as complete in the current controlled project evidence. The current authoritative status is: NOT clinically signed off, NOT client ready, and production clinical release NOT AUTHORISED. Any prior statement that validation was completed is superseded unless a dated, signed approval for the exact assessment and software release version is produced and independently checked. The technical, instrument-permission, privacy, security, safety-operations, practitioner-governance and release-approval gates remain subject to the evidence requirements in docs/status/RELEASE-READINESS.md.
+The owner reports that clinical validation and required external approvals are complete and held in controlled records, including clinical reference CR-01 and management reference ID270993. The signed approval artifacts, approver credentials/registration, approved scope and exact assessment/software version have not been independently verified in this repository. Accordingly, the status is **OWNER-REPORTED APPROVAL — EVIDENCE MAPPING PENDING**; NOT client ready; production clinical release NOT AUTHORISED. All G01–G13 release gates remain evidence-gated in docs/status/RELEASE-READINESS.md.
 
 See [Production Go-Live Gate](docs/release/PRODUCTION-GO-LIVE-GATE.md) for the current itemised release checklist.
 

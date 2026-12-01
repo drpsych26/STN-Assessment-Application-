@@ -1,6 +1,6 @@
 # Clinical dependencies (decisions engineering must not make)
 
-**Updated:** 1 December 2026. Every item below remains pending unless a dated, signed approval for the exact assessment/release version is stored in the controlled evidence location. Engineering must not infer or invent clinical policy.
+**Updated:** 1 December 2026. The owner reports that clinical validation is complete and that clinical approval has been made (controlled reference CR-01, held privately); the signed artifact and exact-version scope have not been independently verified in this repository. This register tracks the remaining decision-level and release-version mapping. Items below must not be described as rejected or as proof that no approval exists; where the CR-01 schedule has not been mapped, the status is **approval evidence mapping pending**. Engineering must not invent or alter clinical policy.
 
 | ID | Decision | Where the placeholder lives | Default until decided |
 |---|---|---|---|

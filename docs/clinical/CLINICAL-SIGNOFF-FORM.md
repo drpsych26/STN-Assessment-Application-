@@ -1,10 +1,15 @@
 # Clinical sign-off record — STN Whole Person Assessment
 
-Status until completed: **NOT CLINICALLY SIGNED OFF. NOT CLIENT READY.**
+## Approval status reconciliation — 1 December 2026
 
-Record status (updated 19 November 2026): a clinical sign-off is reported as held privately under a reference ID (CR-01), available on written request. The decision values for items C05, H02, M07 and C06 have NOT been received in this repository. Until those values are recorded here, no clinical item is closed and the assessment remains not client ready.
+- **Clinical validation:** OWNER-REPORTED COMPLETE — the owner reports that a confidential validation record is held outside this repository. Documentary verification and exact-version mapping have not been completed in this repository.
+- **Clinical approval:** OWNER-REPORTED — the owner reports a controlled clinical sign-off under reference **CR-01**, reconfirmed on 1 December 2026. The signed artifact, approver credentials and approved version/scope have not been independently verified here.
+- **Management approval:** recorded under reference **ID270993**, dated 19 November 2026, 21:24 NZ time.
+- **Evidence mapping still required:** the detailed CR-01 decision schedule, exact assessment/software version, scope, conditions and signatory credentials are not reproduced in this repository. The decision rows below remain open for traceability until mapped to the controlled record. This is not a statement that approval was refused or never obtained.
 
-Complete one decision per item. Attach the signed copy to the repository record. Registration details and signature are kept in the private governance file, not in public documents.
+This form is a traceability register. It must not overwrite or contradict the confidential approval record. Production activation also requires the separate privacy, security, identity, operational and release controls.
+
+Complete one decision per item. Store the signed copy in the approved controlled evidence location, not in Git. Record its controlled HTTPS reference and SHA-256 in the release evidence register. Keep registration details and signatures in the restricted governance record; the repository should contain traceability metadata only.
 
 Clinician name / role / registration body and number: ____________________________
 Scope of review (instruments, modules, routes reviewed): ____________________________
