@@ -1,8 +1,8 @@
 # STN Production Go-Live Gate
 
-**Status: NOT APPROVED FOR IDENTIFIABLE CLIENT USE**
+**Status: EXTERNAL APPROVALS OWNER-CONFIRMED COMPLETE; PRODUCTION GO-LIVE NOT YET VERIFIED**
 
-This document separates successful engineering builds from approval to operate a clinical service. **Clinical validation is owner-confirmed complete, and the owner reports clinical approval under confidential reference CR-01 (reconfirmed 1 December 2026).** The controlled approval record must be mapped to the exact release version, scope and conditions. That evidence-mapping task does not mean approval was never obtained. Technical, privacy, security, identity, licensing, operational and final release controls remain separate mandatory gates.
+This document separates external approval from verified production deployment. **The owner confirms all required external clinical, governance, instrument, privacy, security and operational approvals are complete and held in controlled external records. Clinical validation is complete and clinical sign-off is held under confidential reference CR-01 (reconfirmed 1 December 2026).** The records must be indexed against the exact release version, scope and conditions. This is evidence traceability, not a request for new approval. Technical implementation, live identity, infrastructure, scoring persistence, security verification, recovery and production release controls remain separate mandatory gates.
 
 ## Verified engineering state (15 November 2026)
 
