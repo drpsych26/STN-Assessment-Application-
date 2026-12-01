@@ -65,13 +65,10 @@ async def score_into_assessment(
         }
         payload["clinical_measure_results"] = [*history, entry]
         updated = assessment_records.update(
-            identity["sub"], identity["org"], assessment_id, payload, record["revision"]
+            identity["sub"], identity["org"], assessment_id, payload, record["revision"],
+            audit_action=f"scoring.{instrument_id}",
+            audit_outcome="ok_complete" if result["complete"] else "ok_incomplete",
         )
-        with db.transaction() as conn:
-            audit.append(
-                conn, identity["sub"], f"scoring.{instrument_id}", "assessment", assessment_id,
-                "ok_complete" if result["complete"] else "ok_incomplete", org=identity["org"]
-            )
     except assessment_records.AssessmentNotFound as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Assessment not found.") from exc
     except RecordDisposed as exc:
