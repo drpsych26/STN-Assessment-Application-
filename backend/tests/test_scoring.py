@@ -190,3 +190,39 @@ def test_record_bound_scoring_refuses_submitted_assessment(backend, act, on):
         json={"responses": answers("phq9", 9, 11)},
     )
     assert response.status_code == 409
+
+
+def test_record_bound_scoring_does_not_write_when_instrument_is_inactive(backend, act, raw, monkeypatch):
+    monkeypatch.delenv("STN_ACTIVE_INSTRUMENTS", raising=False)
+    act("clin-score-inactive", "clinician")
+    created_client = client.post("/v1/clients", json={"display_code": "SYN-SCORE-INACTIVE"})
+    assert created_client.status_code == 201, created_client.text
+    client_id = created_client.json()["id"]
+    created_assessment = client.post(
+        "/v1/assessments",
+        json={
+            "client_id": client_id,
+            "form_id": "whole_person_initial",
+            "form_version": "v2.6",
+            "payload": {"presenting_problem": "Synthetic inactive-instrument assessment",
+                        "clinical_measure_results": []},
+        },
+    )
+    assert created_assessment.status_code == 201, created_assessment.text
+    assessment_id = created_assessment.json()["id"]
+
+    response = client.post(
+        f"/v1/scoring/assessments/{assessment_id}/phq9",
+        json={"responses": answers("phq9", 9, 11)},
+    )
+    assert response.status_code == 503
+
+    stored = client.get(f"/v1/assessments/{assessment_id}")
+    assert stored.status_code == 200, stored.text
+    assert stored.json()["revision"] == 1
+    assert stored.json()["payload"]["clinical_measure_results"] == []
+    rows = raw(
+        "SELECT action FROM audit_events WHERE action = ? AND record_id = ?",
+        ("scoring.phq9", assessment_id),
+    )
+    assert rows == []
