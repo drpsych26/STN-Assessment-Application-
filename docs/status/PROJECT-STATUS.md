@@ -29,13 +29,15 @@ These are engineering checks. The synthetic CI backup/restore test is not a rest
 
 ## 3. Open application pull requests
 
-All three are draft and unmerged.
+All listed PRs are draft and unmerged.
 
 | PR | Current state | Verification and review notes |
 |---|---|---|
+| #78 — Add native Flutter crisis resources panel and tests | Draft; head 47dfcd958b580bcf37f73270e3ce0881506e1b46; based on earlier main 05aa8ccebc3e19c490e0ad62d269abd135f94aae | Static, Flutter web and verification runs 46536916365, 46536916654 and 46536916513 passed on that head. Existing review note identifies that the panel/API are not wired into the host app. Treat as component work only; #85 is the current navigation integration attempt. |
 | #83 — Persist screening results in encrypted assessment records | Draft; head aec558c366145d0455a3d416982e803355c03f3c | All five PR workflows passed: static 46563541748, infrastructure 46563541651, Flutter web 46563541936, API foundation 46563541800 and verification 46563541792. Adds record-bound persistence, audit-transaction rollback coverage and Flutter API coverage. It does not change scoring thresholds or activate instruments. Human review remains required. |
-| #84 — Rebase atomic record-bound scoring onto current main | Draft; head 6a02d9c2efd3488e39979aab8491d4da9c6cd481 | All five PR workflows passed: static 46563814201, infrastructure 46563813975, API foundation 46563814254, Flutter web 46563814346 and verification 46563814446. It overlaps #83. Its Flutter test diff replaces the existing Stage 2 assessment-creation regression test instead of adding a separate scoring test; this loses coverage that #83 preserves. Reconcile the duplicate before either scoring PR is merged. |
-| #85 — Integrate crisis support panel into Flutter navigation | Draft; current branch head af1dd63c9b644d47c4b8f2f9b528a2c618f46077 | Initial CI exposed Flutter const-lint failures and a missing lib/api directory in the clinician API variant restore. Fixes are committed to the PR branch; latest CI must be checked on the current head before review completion. Crisis content remains provisional and no live service or escalation behaviour is introduced. |
+| #84 — Rebase atomic record-bound scoring onto current main | Draft; head 6a02d9c2efd3488e39979aab8491d4da9c6cd481 | All five PR workflows passed: static 46563814201, infrastructure 46563813975, API foundation 46563814254, Flutter web 46563814346 and verification 46563814446. It overlaps #83. Its Flutter test diff replaces the existing Stage 2 assessment-creation regression test instead of adding a separate scoring test; this loses coverage that #83 preserves. A review note records this issue. Reconcile the duplicate before either scoring PR is merged. |
+| #85 — Integrate crisis support panel into Flutter navigation | Draft; current head 1a04882111ea3dfd2decefaa9fa13ffd3096d04f | Latest static run 46571386429 passed. Flutter web run 46571387280 and verification run 46571386267 were still in progress at this snapshot. Earlier runs exposed const-lint failures and a missing lib/api directory in the clinician API variant; the branch now includes those fixes plus a widget-test scroll correction. Do not call the PR verified until all current-head workflows finish. |
+| #86 — Reconcile STN status, handover and release evidence | Draft; documentation-only branch | Static run 46571284202 passed; Flutter web 46571284270 and verification 46571284239 were still in progress at this snapshot. No product behaviour changes. |
 
 PR #83 and #84 both leave STN_ACTIVE_INSTRUMENTS empty by default. PHQ-9/GAD-7 activation, instrument permissions and clinical use remain subject to G05 and authorised human approval. Do not merge either PR solely because CI is green.
 
