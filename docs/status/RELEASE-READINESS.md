@@ -28,9 +28,9 @@ The evidence-validated release-gate engine (PR #60) is merged to main. It derive
 - PR #74 Android CI Maven 429 mitigation is merged; five CI checks passed.
 - Security scanning (pip-audit and Bandit) is present in mainline history.
 - Website Pages deployment succeeded on 1 December 2026 (run 46556836261, commit e23bf4b8f9b62e2c2beabd1af28e799bc4e72b9e); public DNS/TLS/redirect and live-page checks remain unverified.
-- Main commit 9648dbe8bec2554b9a451c56be67ce1fe6f3c499 passed static quality (46563210032), API foundation (46563209938), Flutter web (46563210204) and verification (46563209934). These synthetic engineering checks do not pass G01–G13.
-- PR #85 crisis panel integration merged as `11d5347d12241c43b01e556504a2a3126faf080b` after all static, Flutter web, Android and clinician API CI checks passed.
-- PR #83 now includes the ownership-before-scoring fix and regression test. Latest head `28e47189cb451effc5e7d2ae4051d602194358e8`; static quality and infrastructure checks passed, remaining API/Flutter/verification checks were in progress at last inspection.
+- Main commit `9648dbe8bec2554b9a451c56be67ce1fe6f3c499` passed static quality, API foundation, Flutter web and verification. These synthetic engineering checks do not pass G01–G13.
+- PR #85 crisis panel integration merged as `11d5347d12241c43b01e556504a2a3126faf080b` after all static, Flutter web, Android and clinician API CI checks passed. Crisis resources remain provisional; this merge did not enable alerting or dispatch.
+- The single consolidated record-bound scoring change is PR #88, rebased onto that latest main. Head `9c23a19704a701bf6aaf74acb918e6cb02cc4ea9`; API foundation `46597774666`, static quality `46597774670`, and verification `46597774663` were running/queued at last inspection. It includes the ownership-before-scoring fix and synthetic regression test; no instrument is activated by default.
 
 ## Release evidence rules
 
