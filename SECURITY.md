@@ -15,8 +15,17 @@ Please report security issues **privately**: either through GitHub's private vul
 
 We will acknowledge reports as soon as practicable. This is a pre-release, non-live codebase: there is no production system holding client data.
 
-## Known exposure (25 November 2026)
+## Repository visibility and historical exposure — 1 December 2026
 
-- The repository is currently **public**, contrary to the rule above. Owner action: make it private.
-- `reference/source-html/` (5 files) contains question wording from instruments whose licences are not yet confirmed for STN (ASRS-5, PCL-5, DAST-10, C-SSRS). Making the repository private is the effective remedy: deleting the files now would not remove them from public history. Decide whether they stay in the repository once private and once licences are confirmed.
-- Automated checks: no secrets, key files, real client identifiers, real email addresses or phone numbers were found on `main` or the open PR branches on 25 November 2026.
+- **Current verified repository visibility:** PRIVATE. The repository metadata was checked on 1 December 2026.
+- The 25 November 2026 exposure note below is retained as a historical record; its statement that the repository is "currently public" is no longer current.
+- Changing visibility to private does not erase the period of public availability, remove prior Git history, or guarantee removal of third-party caches, forks, clones or downloaded copies.
+- The historical note identified five files under `reference/source-html/` containing wording for ASRS-5, PCL-5, DAST-10 and C-SSRS. Their licensing/permission status must be checked against the controlled instrument register before any redistribution or restoration to a public repository.
+- The historical 25 November automated scan reported no secrets, key files, real client identifiers, real email addresses or phone numbers on `main` or open PR branches at that time. This is a dated scan result, not a current security certification.
+- Follow-up work: retain the repository as private; review access and collaborator permissions; assess any prior forks/clones or public copies where technically possible; and obtain a current secret/dependency scan against the exact release candidate.
+
+## Known exposure (25 November 2026) — historical
+
+- The repository was reported **public**, contrary to the rule above. The repository is now private as recorded in the 1 December 2026 status above.
+- `reference/source-html/` (5 files) contained question wording from instruments whose licences were not confirmed for STN (ASRS-5, PCL-5, DAST-10, C-SSRS). Making the repository private is a containment step; deleting the files now would not remove them from public history. Decide whether they stay in the repository once private and once licences are confirmed.
+- Automated checks reported no secrets, key files, real client identifiers, real email addresses or phone numbers on `main` or the open PR branches on 25 November 2026. A fresh scan is still required for the current candidate.
