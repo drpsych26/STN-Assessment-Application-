@@ -133,6 +133,27 @@ void main() {
       expect(transport.requests.last.url.path, "/stn/v1/assessments/a-1/return");
     });
 
+    test("persists instrument responses and results against a draft assessment", () async {
+      final transport = FakeTransport((r) => const ApiResponse(
+        200,
+        '{"assessment_id":"assessment-1","assessment_revision":2,"measure_result":{"instrument_id":"phq9"}}',
+      ));
+      final result = await clientWith(transport).scoreAssessment(
+        assessmentId: "assessment-1",
+        instrumentId: "phq9",
+        responses: {"phq9_1": 1, "phq9_2": 0},
+      );
+
+      expect(result["assessment_revision"], 2);
+      final request = transport.requests.single;
+      expect(request.method, "POST");
+      expect(request.url.path, "/stn/v1/scoring/assessments/assessment-1/phq9");
+      expect(request.headers["Authorization"], "Bearer synthetic-token");
+      expect(jsonDecode(request.body!), {
+        "responses": {"phq9_1": 1, "phq9_2": 0},
+      });
+    });
+
     test("GET requests carry no body", () async {
       final transport = FakeTransport((r) => const ApiResponse(200, "[]"));
       expect(await clientWith(transport).reviewQueue(), isEmpty);
