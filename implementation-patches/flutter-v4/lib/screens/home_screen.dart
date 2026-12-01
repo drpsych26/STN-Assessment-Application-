@@ -3,6 +3,7 @@ import "package:flutter/material.dart";
 import "../api/api_config.dart";
 import "../api/crisis_resources_api.dart";
 import "../api/transport_platform.dart";
+import "../api/transport.dart";
 import "crisis_resources_panel.dart";
 import "clinician/clinician_services.dart";
 import "clinician/clinician_sign_in_screen.dart";
