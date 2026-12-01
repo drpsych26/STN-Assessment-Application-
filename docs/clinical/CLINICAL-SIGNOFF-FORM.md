@@ -2,8 +2,8 @@
 
 ## Approval status reconciliation — 1 December 2026
 
-- **Clinical validation:** COMPLETE — owner-confirmed in the clinical release dossier. The confidential validation record is held outside this repository.
-- **Clinical approval:** the owner confirms that approval has been made and reports the controlled clinical sign-off under reference **CR-01**. The owner reconfirmed this on 1 December 2026.
+- **Clinical validation:** OWNER-REPORTED COMPLETE — the owner reports that a confidential validation record is held outside this repository. Documentary verification and exact-version mapping have not been completed in this repository.
+- **Clinical approval:** OWNER-REPORTED — the owner reports a controlled clinical sign-off under reference **CR-01**, reconfirmed on 1 December 2026. The signed artifact, approver credentials and approved version/scope have not been independently verified here.
 - **Management approval:** recorded under reference **ID270993**, dated 19 November 2026, 21:24 NZ time.
 - **Evidence mapping still required:** the detailed CR-01 decision schedule, exact assessment/software version, scope, conditions and signatory credentials are not reproduced in this repository. The decision rows below remain open for traceability until mapped to the controlled record. This is not a statement that approval was refused or never obtained.
 
