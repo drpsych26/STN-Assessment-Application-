@@ -17,9 +17,11 @@
 
 ## 2. Active application pull requests
 
+- **PR #78** is a draft component-only crisis panel/API change on an earlier base. Its three checks passed on its head, but the existing review note identifies that the panel is not wired into the app. Keep it separate from integration until #85 is verified; do not merge duplicate files blindly.
 - **PR #83** record-bound scoring: draft, head aec558c366145d0455a3d416982e803355c03f3c; all five required workflows passed. Review its author/tenant checks, encrypted payload persistence, audit transaction rollback and retained Stage 2 API tests. Do not activate instruments or infer G05 approval.
-- **PR #84** overlapping scoring rebase: draft, head 6a02d9c2efd3488e39979aab8491d4da9c6cd481; all five workflows passed. Its current diff replaces the existing Stage 2 assessment-creation test with the new scoring API test. Keep the coverage regression open for correction/reconciliation; do not merge both overlapping PRs.
-- **PR #85** crisis-support navigation: draft, current head af1dd63c9b644d47c4b8f2f9b528a2c618f46077. The earlier head failed Flutter analysis and clinician API source restoration. The PR branch now includes a const-widget correction and creates lib/api before copying API sources. Check the latest Actions results on this exact head before calling it verified.
+- **PR #84** overlapping scoring rebase: draft, head 6a02d9c2efd3488e39979aab8491d4da9c6cd481; all five workflows passed. Its current diff replaces the existing Stage 2 assessment-creation test with the new scoring API test. A review comment records the coverage regression. Keep it open for reconciliation; do not merge both overlapping PRs.
+- **PR #85** crisis-support navigation: draft, current head 1a04882111ea3dfd2decefaa9fa13ffd3096d04f. Latest static quality passed; Flutter web and verification were still running. Earlier failures identified analyzer const issues, missing lib/api directory creation in the clinician API variant, and a widget test that assumed the MDD tile was already built in the viewport. Fixes are on the PR branch. Check all current-head Actions before calling it verified.
+- **PR #86** is this documentation reconciliation; static quality passed and Flutter web/verification were still running. It changes status and evidence documentation only.
 
 ## 3. Immediate engineering sequence
 
