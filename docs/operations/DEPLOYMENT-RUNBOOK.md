@@ -105,7 +105,7 @@ The role definition ids are AcrPull, AcrPush and Key Vault Secrets User. If you 
 
 If any of the first four is missing the workflow stops at its preflight step with an error naming the missing variables, before it signs in, and changes nothing.
 
-The repository is currently public, so workflow logs are public and Azure CLI output may show the subscription and tenant ids. Microsoft does not treat these ids as secrets, but the infrastructure document asks that they stay out of public view where possible. Deciding the repository's visibility (go-live gate owner action 11) before the first deploy avoids this.
+The application repository is currently private (verified in GitHub repository metadata on 1 December 2026). Workflow logs and Azure CLI output are therefore available to authorised repository members rather than the public. Subscription and tenant ids are not credentials, but keep them out of public repositories and unnecessary disclosures. Historical public exposure remains a separate review item; changing visibility does not remove public history or copies.
 
 ## 5. Identity provider for the API (owner)
 
