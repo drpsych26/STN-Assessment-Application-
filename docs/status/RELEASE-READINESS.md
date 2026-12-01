@@ -1,9 +1,9 @@
 # Release readiness
 
 **Updated:** 1 December 2026  
-**Status:** EXTERNAL APPROVALS OWNER-CONFIRMED COMPLETE; PRODUCTION GO-LIVE NOT YET VERIFIED. G01–G13 remain evidence-gated for the exact production candidate. The owner confirms all required external clinical, governance, instrument, privacy, security and operational approvals are complete and held in controlled external records, including clinical sign-off reference CR-01.
+**Status:** EXTERNAL APPROVALS OWNER-REPORTED; PRODUCTION GO-LIVE NOT VERIFIED. G01–G13 remain evidence-gated for the exact production candidate. The owner reports that required external clinical, governance, instrument, privacy, security and operational approvals are complete and held in controlled external records, including clinical sign-off reference CR-01. Their signed artifacts, scope and exact-version applicability have not been independently verified in this repository.
 
-The evidence-validated release-gate engine (PR #60) is merged to main. It derives gate status from evidence for an exact candidate commit; status must never be set manually. `release/evidence/current.json` is currently empty. External approvals are confirmed complete by the owner; the remaining work is technical implementation/verification and indexing the controlled evidence against the exact candidate. No further external approval is being requested by this register.
+The evidence-validated release-gate engine (PR #60) is merged to main. It derives gate status from evidence for an exact candidate commit; status must never be set manually. `release/evidence/current.json` is currently empty. The owner reports external approvals are complete; the remaining work includes technical implementation/verification and independent indexing of the controlled evidence against the exact candidate. This register does not independently verify the external approvals.
 
 | Gate | Domain | State | Evidence/dependency still required |
 |---|---|---|---|
@@ -41,7 +41,7 @@ The evidence-validated release-gate engine (PR #60) is merged to main. It derive
 
 ## Approval status reconciliation — 1 December 2026
 
-The owner confirms that all required external approvals—including clinical, governance, instrument, privacy, security and operational approvals—are complete and held in controlled external records. Clinical validation and clinical approval are complete (private controlled reference CR-01). The clinical release dossier records validation as owner-confirmed complete. Earlier status text that described approval as wholly outstanding is superseded by this reconciliation.
+The owner reports that all required external approvals—including clinical, governance, instrument, privacy, security and operational approvals—are complete and held in controlled external records (private reference CR-01). This repository does not contain the signed artifacts or independently verify their signatories, scope or exact-version applicability. The clinical release dossier records validation as owner-confirmed complete. Earlier status text is reconciled as follows: the owner reports that approvals exist, while independent verification and exact-release evidence mapping remain outstanding.
 
 The CR-01 schedule and other external approval records are not in this repository. G04 and G12 therefore remain evidence-gated until the controlled records are indexed against the exact candidate version and their scope, conditions and approver details are verified. This is evidence traceability, not a request for new approval and not a claim that approval was never given.
 
