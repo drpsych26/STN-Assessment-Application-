@@ -29,6 +29,10 @@ param appInstanceCount = 2
 param dataKeySecretNames = [ 'stn-data-key-1' ]
 param activeDataKeyId = 'stn-data-key-1'
 
+// Fail closed: keep all instruments inactive until G05 evidence (digital permissions,
+// approved scoring reference cases and clinical activation decision) is verified for this release.
+param activeInstrumentIds = ''
+
 param oidcIssuer = readEnvironmentVariable('STN_OIDC_ISSUER', '')
 param oidcAudience = readEnvironmentVariable('STN_OIDC_AUDIENCE', '')
 param oidcJwksUrl = readEnvironmentVariable('STN_OIDC_JWKS_URL', '')
