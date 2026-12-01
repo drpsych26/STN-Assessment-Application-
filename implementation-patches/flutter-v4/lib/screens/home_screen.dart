@@ -120,9 +120,9 @@ class HomeScreen extends StatelessWidget {
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => const Scaffold(
-                    appBar: AppBar(title: Text("Crisis and urgent support")),
-                    body: SafeArea(
+                  builder: (_) => Scaffold(
+                    appBar: AppBar(title: const Text("Crisis and urgent support")),
+                    body: const SafeArea(
                       child: SingleChildScrollView(
                         padding: EdgeInsets.all(16),
                         child: CrisisResourcesPanel(loadResources: _loadCrisisResources),
