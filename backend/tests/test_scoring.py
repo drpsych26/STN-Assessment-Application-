@@ -131,6 +131,43 @@ def test_record_bound_scoring_persists_encrypted_assessment_and_audit(backend, a
     assert ("scoring.phq9", "assessment", assessment_id, "ok_complete") in [tuple(r) for r in rows]
 
 
+def test_record_bound_scoring_rolls_back_if_scoring_audit_append_fails(backend, act, on, monkeypatch):
+    from app import assessments as assessment_records
+
+    act("clin-score-audit-rollback", "clinician")
+    created_client = client.post("/v1/clients", json={"display_code": "SYN-SCORE-ROLLBACK"})
+    client_id = created_client.json()["id"]
+    created_assessment = client.post(
+        "/v1/assessments",
+        json={
+            "client_id": client_id,
+            "form_id": "whole_person_initial",
+            "form_version": "v2.6",
+            "payload": {"presenting_problem": "Synthetic assessment", "clinical_measure_results": []},
+        },
+    )
+    assessment_id = created_assessment.json()["id"]
+    original_append = assessment_records.audit.append
+
+    def fail_scoring_event(conn, actor, action, object_type, record_id, outcome, **kwargs):
+        if action == "scoring.phq9":
+            raise RuntimeError("synthetic audit-store failure")
+        return original_append(conn, actor, action, object_type, record_id, outcome, **kwargs)
+
+    monkeypatch.setattr(assessment_records.audit, "append", fail_scoring_event)
+    response = client.post(
+        f"/v1/scoring/assessments/{assessment_id}/phq9",
+        json={"responses": answers("phq9", 9, 11)},
+    )
+    assert response.status_code == 500
+
+    monkeypatch.setattr(assessment_records.audit, "append", original_append)
+    stored = client.get(f"/v1/assessments/{assessment_id}")
+    assert stored.status_code == 200
+    assert stored.json()["revision"] == 1
+    assert stored.json()["payload"]["clinical_measure_results"] == []
+
+
 def test_record_bound_scoring_refuses_submitted_assessment(backend, act, on):
     act("clin-score-submitted", "clinician")
     created_client = client.post("/v1/clients", json={"display_code": "SYN-SCORE-02"})
