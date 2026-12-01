@@ -35,13 +35,6 @@ async def score_into_assessment(
     """
     body = await _payload(request)
     try:
-        result = svc.score(instrument_id, body.get("responses"))
-    except svc.InstrumentNotActive as exc:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
-    except svc.ScoringError as exc:
-        raise HTTPException(422, str(exc)) from exc
-
-    try:
         record = assessment_records.read(
             identity["sub"], identity["org"], identity.get("roles", ()), assessment_id
         )
@@ -54,6 +47,8 @@ async def score_into_assessment(
         if not isinstance(history, list):
             raise HTTPException(status.HTTP_409_CONFLICT, "Assessment measure-result history is invalid.")
 
+        # Verify ownership and draft state before consulting instrument activation or scoring.
+        result = svc.score(instrument_id, body.get("responses"))
         entry = {
             "result_id": str(uuid.uuid4()),
             "instrument_id": instrument_id,
@@ -69,6 +64,10 @@ async def score_into_assessment(
             audit_action=f"scoring.{instrument_id}",
             audit_outcome="ok_complete" if result["complete"] else "ok_incomplete",
         )
+    except svc.InstrumentNotActive as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
+    except svc.ScoringError as exc:
+        raise HTTPException(422, str(exc)) from exc
     except assessment_records.AssessmentNotFound as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Assessment not found.") from exc
     except RecordDisposed as exc:

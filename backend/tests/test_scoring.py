@@ -226,3 +226,39 @@ def test_record_bound_scoring_does_not_write_when_instrument_is_inactive(backend
         ("scoring.phq9", assessment_id),
     )
     assert rows == []
+
+
+
+def test_record_bound_scoring_checks_assessment_visibility_before_scoring(backend, act, raw, monkeypatch):
+    act("clin-score-owner", "clinician")
+    created_client = client.post("/v1/clients", json={"display_code": "SYN-SCORE-OWNER"})
+    assert created_client.status_code == 201, created_client.text
+    created_assessment = client.post(
+        "/v1/assessments",
+        json={
+            "client_id": created_client.json()["id"],
+            "form_id": "whole_person_initial",
+            "form_version": "v2.6",
+            "payload": {"presenting_problem": "Synthetic owner-only assessment"},
+        },
+    )
+    assert created_assessment.status_code == 201, created_assessment.text
+    assessment_id = created_assessment.json()["id"]
+
+    act("clin-score-non-owner", "clinician")
+
+    def unexpected_scoring(*args, **kwargs):
+        raise AssertionError("instrument lookup must not run before assessment visibility is checked")
+
+    monkeypatch.setattr(scoring, "score", unexpected_scoring)
+    response = client.post(
+        f"/v1/scoring/assessments/{assessment_id}/phq9",
+        json={"responses": {}},
+    )
+    assert response.status_code == 404
+
+    rows = raw(
+        "SELECT outcome FROM audit_events WHERE action = ? AND record_id = ?",
+        ("assessment.read", assessment_id),
+    )
+    assert ("denied_or_missing",) in [tuple(row) for row in rows]
