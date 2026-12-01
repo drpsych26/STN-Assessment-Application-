@@ -25,6 +25,18 @@ void main() {
 
   testWidgets('MDD module opens and displays its questions', (tester) async {
     await tester.pumpWidget(const STNApp());
+    await tester.scrollUntilVisible(
+      find.text('Depression symptom review'),
+      300,
+      scrollable: find
+          .byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Depression symptom review'));
     await tester.pumpAndSettle();
 
