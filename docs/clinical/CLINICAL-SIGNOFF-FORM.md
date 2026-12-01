@@ -9,7 +9,7 @@
 
 This form is a traceability register. It must not overwrite or contradict the confidential approval record. Production activation also requires the separate privacy, security, identity, operational and release controls.
 
-Complete one decision per item. Attach the signed copy to the repository record. Registration details and signature are kept in the private governance file, not in public documents.
+Complete one decision per item. Store the signed copy in the approved controlled evidence location, not in Git. Record its controlled HTTPS reference and SHA-256 in the release evidence register. Keep registration details and signatures in the restricted governance record; the repository should contain traceability metadata only.
 
 Clinician name / role / registration body and number: ____________________________
 Scope of review (instruments, modules, routes reviewed): ____________________________
