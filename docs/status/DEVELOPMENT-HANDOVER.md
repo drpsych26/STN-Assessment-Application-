@@ -18,16 +18,16 @@
 
 ## 2. Active application pull requests
 
-- **PR #78** is a draft component-only crisis panel/API change on an earlier base. Its three checks passed on its head, but the existing review note identifies that the panel is not wired into the app. Keep it separate from integration until #85 is verified; do not merge duplicate files blindly.
-- **PR #83** record-bound scoring: draft, head aec558c366145d0455a3d416982e803355c03f3c; all five required workflows passed. Review its author/tenant checks, encrypted payload persistence, audit transaction rollback and retained Stage 2 API tests. Do not activate instruments or infer G05 approval.
-- **PR #84** overlapping scoring rebase: draft, head 6a02d9c2efd3488e39979aab8491d4da9c6cd481; all five workflows passed. Its current diff replaces the existing Stage 2 assessment-creation test with the new scoring API test. A review comment records the coverage regression. Keep it open for reconciliation; do not merge both overlapping PRs.
-- **PR #85** crisis-support navigation: draft, current head 1a04882111ea3dfd2decefaa9fa13ffd3096d04f. Static quality passed and Flutter web validation passed, including all 50 unit/widget tests and the web build. Android verification remains in progress. Earlier failures identified analyzer const issues, missing lib/api directory creation in the clinician API variant, and a widget test that assumed the MDD tile was already built in the viewport. Fixes are on the PR branch. Check the final verification result before calling it fully verified.
-- **PR #86** is this documentation reconciliation. It changes status and evidence documentation only; required checks must pass on the latest documentation commit before merge.
+- **PR #78** was closed as superseded by the integrated crisis-support navigation change in PR #85, merged as `11d5347d12241c43b01e556504a2a3126faf080b`.
+- **PR #83** record-bound scoring: draft, latest head `28e47189cb451effc5e7d2ae4051d602194358e8`. Consolidates the ownership-before-scoring security fix and a cross-clinician regression test into one PR while preserving Stage 2 coverage. Latest CI: static quality and infrastructure validation passed; API foundation, Flutter web and verification were still running at handover. Keep instruments inactive pending exact G05 evidence mapping.
+- **PR #84** was closed as superseded by consolidated PR #83 because its test diff removed existing Stage 2 regression coverage.
+- **PR #85** crisis-support navigation was merged as `11d5347d12241c43b01e556504a2a3126faf080b` after static quality, Flutter web, prototype, Android debug and clinician API variant checks passed. Crisis content remains explicitly provisional; this merge did not introduce automated risk classification, alerting or dispatch.
+- **PR #86** is this documentation reconciliation. It changes status and evidence documentation only; checks must pass on its latest head before merge.
 
 ## 3. Immediate engineering sequence
 
-1. Complete PR #85 CI investigation on its latest head. Verify Flutter analysis, unit/widget tests, web build, default Android debug build and clinician API variant. Keep the crisis panel provisional; do not add service claims, escalation behaviour or live API configuration.
-2. Prefer one reconciled record-bound scoring PR. PR #83 currently preserves the Stage 2 assessment-creation regression test while adding scoring coverage; resolve the overlap with #84 through review. Keep instrument activation empty and leave G05 to the authorised clinical owner.
+1. Complete the latest PR #83 CI run, inspect failures if any, and retain the new access-before-scoring regression test. Keep instrument activation disabled until exact approved versions and scoring references are mapped to G05.
+2. PR #84 and #87 are closed as duplicates; PR #83 is the single consolidated record-bound scoring change. Do not merge until all latest CI checks pass and its diff is reviewed.
 3. Continue client portal implementation against docs/architecture/CLIENT-PORTAL-API.md. Verify every endpoint exists and is authorised before wiring UI; do not assume profile, document, questionnaire or care-plan routes exist.
 4. Continue clinician and administrator web interfaces with role, MFA, organisation and record-level access controls. Admin access must not expose clinical content.
 5. Implement identity-provider integration only after the owner supplies the approved Entra tenant/app registrations and chooses the signed event-relay or token-claim design.
@@ -38,8 +38,8 @@
 
 ## 4. Human-owner and external dependencies
 
-- Clinical lead and owner: map controlled CR-01 evidence to the exact candidate; resolve D-SAFE-01..05; approve instrument versions, permissions, scoring references and any activation decision.
-- Clinical lead and privacy officer: resolve D-SAFE-06 and approve the record-disposal policy.
+- Owner confirms clinical, governance, instrument, privacy, security and operational approvals are complete and held externally under CR-01. No new approval is being requested; the remaining action is controlled evidence indexing, scope/version mapping and technical implementation/verification.
+- D-SAFE-01..06 are owner-reported as covered by the external approval package. Implement the approved decisions and verify operational controls, including unresolved-escalation disposal, against the exact release candidate.
 - Privacy officer/legal reviewer: complete and evidence the NZ privacy assessment, data-flow/processor/cross-border review, privacy notice, access/correction, retention/disposal and breach response.
 - Security lead and independent tester: complete independent penetration testing, remediate critical/high findings and record residual-risk acceptance.
 - Operations/owner: confirm Azure subscription, Entra tenant, managed database, Key Vault, hosting, monitoring, notification provider and roster; perform a real target-environment restore drill.
