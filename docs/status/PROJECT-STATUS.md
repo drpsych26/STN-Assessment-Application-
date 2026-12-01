@@ -11,6 +11,7 @@ This snapshot reconciles GitHub repository metadata, current mainline CI, open p
 
 - The assessment repository is **PRIVATE** in current GitHub repository metadata as checked on 1 December 2026. Earlier public exposure remains a separate review item; changing visibility does not remove public history or copies.
 - The STN-Website repository remains the separate public website repository.
+- GitHub reports protected=false for main in both repositories. The website repository's rulesets endpoint returned an empty list; private assessment-repository ruleset inspection was unavailable on the current GitHub plan. Treat branch protection as an owner verification/configuration task; no repository settings were changed.
 - No production clinical environment, live identity provider, production database or approved notification service is evidenced as deployed.
 - Use synthetic data only. Do not place identifiable client or health information, production credentials, signing keys or confidential approval records in source control, issues, CI or chat.
 
