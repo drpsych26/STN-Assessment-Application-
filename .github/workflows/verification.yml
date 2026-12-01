@@ -235,6 +235,7 @@ jobs:
           cd flutter/source/supportive_therapy_network_v4
           flutter create --platforms=android .
           patch_root="$GITHUB_WORKSPACE/implementation-patches/flutter-v4"
+          mkdir -p lib/api lib/screens test
           for f in lib/main.dart lib/logic/scoring_engine.dart lib/logic/report_builder.dart lib/storage/secure_hive.dart \
             lib/screens/crisis_resources_panel.dart lib/api/crisis_resources_api.dart \
             test/crisis_resources_panel_test.dart test/crisis_resources_api_test.dart test/crisis_resources_navigation_test.dart \
