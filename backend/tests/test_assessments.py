@@ -97,6 +97,14 @@ def test_followup_must_link_to_signed_off_initial_assessment(backend, act):
     assert created.json()["parent_id"] == initial["id"]
     assert created.json()["state"] == "draft"
 
+    # The API enforces the Stage 2 parent/child pairing; UI checks alone are insufficient.
+    wrong_child_form = dict(followup_body, form_id="whole_person_initial")
+    assert client.post("/v1/assessments", json=wrong_child_form).status_code == 409
+
+    missing_parent = dict(followup_body)
+    missing_parent.pop("parent_assessment_id")
+    assert client.post("/v1/assessments", json=missing_parent).status_code == 409
+
     other_client_id = new_client(act, OTHER_CLIN)
     act(OTHER_CLIN, "clinician")
     other_parent = client.post(
