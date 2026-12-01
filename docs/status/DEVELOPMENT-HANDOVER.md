@@ -1,7 +1,7 @@
 # STN development handover
 
 **Updated:** 1 December 2026 (NZDT)  
-**Current main:** 9648dbe8bec2554b9a451c56be67ce1fe6f3c499  
+**Current main at reconciliation:** `11d5347d12241c43b01e556504a2a3126faf080b`  
 **Operating boundary:** private/non-production engineering; synthetic data only; no identifiable client data or clinical production release.
 
 ## 1. Reconciled repository state
@@ -19,15 +19,16 @@
 ## 2. Active application pull requests
 
 - **PR #78** was closed as superseded by the integrated crisis-support navigation change in PR #85, merged as `11d5347d12241c43b01e556504a2a3126faf080b`.
-- **PR #83** record-bound scoring: draft, latest head `28e47189cb451effc5e7d2ae4051d602194358e8`. Consolidates the ownership-before-scoring security fix and a cross-clinician regression test into one PR while preserving Stage 2 coverage. Latest CI: static quality and infrastructure validation passed; API foundation, Flutter web and verification were still running at handover. Keep instruments inactive pending exact G05 evidence mapping.
-- **PR #84** was closed as superseded by consolidated PR #83 because its test diff removed existing Stage 2 regression coverage.
+- **PR #88** record-bound scoring: draft, rebased on latest main; head `9c23a19704a701bf6aaf74acb918e6cb02cc4ea9`. Consolidates encrypted record-bound persistence, atomic audit, and ownership-before-scoring regression coverage while preserving Stage 2 tests. Current PR CI runs: verification `46597774663`, static quality `46597774670`, API foundation `46597774666` (in progress/queued at handover). Instruments remain inactive pending exact G05 evidence mapping.
+- **PR #83** was closed because its head was based on the pre-crisis-panel main. Its changes were rebased into PR #88.
 - **PR #85** crisis-support navigation was merged as `11d5347d12241c43b01e556504a2a3126faf080b` after static quality, Flutter web, prototype, Android debug and clinician API variant checks passed. Crisis content remains explicitly provisional; this merge did not introduce automated risk classification, alerting or dispatch.
+- **PR #87** and **PR #84** were closed as superseded duplicates; the access-before-scoring fix and regression test are consolidated in PR #88.
 - **PR #86** is this documentation reconciliation. It changes status and evidence documentation only; checks must pass on its latest head before merge.
 
 ## 3. Immediate engineering sequence
 
-1. Complete the latest PR #83 CI run, inspect failures if any, and retain the new access-before-scoring regression test. Keep instrument activation disabled until exact approved versions and scoring references are mapped to G05.
-2. PR #84 and #87 are closed as duplicates; PR #83 is the single consolidated record-bound scoring change. Do not merge until all latest CI checks pass and its diff is reviewed.
+1. Complete PR #88 CI on the rebased latest-main head, inspect failures if any, and retain the ownership-before-scoring regression test. Keep instrument activation disabled until exact approved versions and scoring references are mapped to G05.
+2. PR #83 is closed as stale-base; PR #88 is the single consolidated record-bound scoring change. Do not merge until all latest CI checks pass and its diff is reviewed.
 3. Continue client portal implementation against docs/architecture/CLIENT-PORTAL-API.md. Verify every endpoint exists and is authorised before wiring UI; do not assume profile, document, questionnaire or care-plan routes exist.
 4. Continue clinician and administrator web interfaces with role, MFA, organisation and record-level access controls. Admin access must not expose clinical content.
 5. Implement identity-provider integration only after the owner supplies the approved Entra tenant/app registrations and chooses the signed event-relay or token-claim design.
