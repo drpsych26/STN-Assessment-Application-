@@ -64,6 +64,10 @@ async def score_into_assessment(
             audit_action=f"scoring.{instrument_id}",
             audit_outcome="ok_complete" if result["complete"] else "ok_incomplete",
         )
+    except svc.InstrumentNotActive as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
+    except svc.ScoringError as exc:
+        raise HTTPException(422, str(exc)) from exc
     except assessment_records.AssessmentNotFound as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Assessment not found.") from exc
     except RecordDisposed as exc:
@@ -86,10 +90,6 @@ async def score_into_assessment(
         "assessment_revision": updated["revision"],
         "measure_result": entry,
     }
-    except svc.InstrumentNotActive as exc:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
-    except svc.ScoringError as exc:
-        raise HTTPException(422, str(exc)) from exc
 
 
 @router.post("/{instrument_id}")
