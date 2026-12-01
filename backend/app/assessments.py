@@ -283,7 +283,7 @@ def read(actor: str, org: str, roles: Iterable[str], assessment_id: str) -> dict
     return _finish(error, result)
 
 
-def update(actor: str, org: str, assessment_id: str, payload: dict[str, Any], revision: Any) -> dict[str, Any]:
+def update(actor: str, org: str, assessment_id: str, payload: dict[str, Any], revision: Any, *, audit_action: str | None = None, audit_outcome: str | None = None) -> dict[str, Any]:
     if not isinstance(revision, int) or isinstance(revision, bool):
         raise InvalidInput("revision must be an integer.")
     db.dialect()
@@ -308,6 +308,10 @@ def update(actor: str, org: str, assessment_id: str, payload: dict[str, Any], re
         else:
             error, outcome = RevisionConflict("The assessment changed; reload and retry."), "rejected_revision"
         audit.append(conn, actor, "assessment.edit", "assessment", assessment_id, outcome, org=org)
+        if changed and audit_action is not None:
+            if not audit_outcome:
+                raise InvalidInput("audit_outcome is required when audit_action is supplied.")
+            audit.append(conn, actor, audit_action, "assessment", assessment_id, audit_outcome, org=org)
     return _finish(error, row and _meta(row))
 
 
