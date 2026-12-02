@@ -6,6 +6,7 @@ import "clinician_services.dart";
 import "record_detail_screen.dart";
 import "../clinical_formulation_screen.dart";
 import "review_queue_screen.dart";
+import "synthetic_initial_intake_screen.dart";
 
 /// Signed-in landing page: who the server says you are, and where to go next.
 class ClinicianHomeScreen extends StatefulWidget {
@@ -154,6 +155,23 @@ class _ClinicianHomeScreenState extends State<ClinicianHomeScreen> {
                   ),
                 ),
               ),
+              if (roles.contains("clinician"))
+                Card(
+                  child: ListTile(
+                    key: const ValueKey("start-synthetic-initial-intake"),
+                    leading: const Icon(Icons.assignment_ind_outlined),
+                    title: const Text("New synthetic Whole Person intake"),
+                    subtitle: const Text("Create a synthetic case and submit a 25-item intake to the non-production API"),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => SyntheticInitialIntakeScreen(
+                          services: widget.services,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               if (roles.contains("reviewer"))
                 Card(
                   child: ListTile(
