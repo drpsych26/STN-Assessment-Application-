@@ -16,7 +16,7 @@ void main() {
     });
     await tester.pumpWidget(const STNApp());
     await tester.pumpAndSettle();
-    expect(find.text('Supportive Therapy Network'), findsOneWidget);
+    expect(find.text('Whole Person Assessment'), findsOneWidget);
     expect(find.text('Depression symptom review'), findsOneWidget);
     expect(find.text('Anxiety symptom review'), findsOneWidget);
     expect(find.text('Trauma symptom review'), findsOneWidget);
@@ -42,6 +42,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Two assessments, one intake'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Whole Person Initial Assessment'),
+        250,
+        scrollable: find.byType(ListView).first,
+      );
+      await tester.pumpAndSettle();
       expect(find.text('Whole Person Initial Assessment'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'Layout failed at $size');
     }
