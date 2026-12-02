@@ -30,7 +30,7 @@ The owner-supplied audit describes PRs #52–73 as open. That is no longer the l
 | #64–72 | Closed | Not merged |
 | #73 | Closed | Merged |
 
-The current open application PR set at the time of this update is #96 and #98–101. No open PRs were returned for the website repository. The old PR stack must not be blindly merged or treated as current work.
+The current open application PR set at the time of the initial audit was #96 and #98–101; this status record is proposed as documentation PR #102. No open PRs were returned for the website repository. The old PR stack must not be blindly merged or treated as current work.
 
 ## 3. Current application PRs
 
