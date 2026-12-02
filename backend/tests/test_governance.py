@@ -241,9 +241,7 @@ def test_admin_governance_routes_need_admin_and_same_org(backend, act, retention
 
 def test_unresolved_safety_escalation_blocks_disposal(backend, act, retention):
     cid = new_client(act)
-    act(OWNER, "clinician")
-    aid = client.post("/v1/assessments", json={"client_id": cid, "form_id": "f", "form_version": "v1",
-                                               "payload": PAYLOAD}).json()["id"]
+    aid = signed_off_assessment(act, cid)
     esc = client.post("/v1/safety-escalations", json={"client_id": cid, "source": "clinician_report",
                                                       "severity": "increased_concern"}).json()["id"]
     retention()
