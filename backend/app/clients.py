@@ -9,6 +9,8 @@ approved through clinical governance before any real client data is entered.
 """
 from __future__ import annotations
 
+import os
+import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -49,6 +51,34 @@ def _map_errors(exc: Exception) -> HTTPException:
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create_client_record(request: Request, identity: dict = Depends(require_clinician)) -> dict:
     payload = await _payload(request)
+    try:
+        record_id = store.create_record(identity["sub"], identity["org"], payload)
+    except (store.StoreNotConfigured, DataKeyError) as exc:
+        raise _map_errors(exc) from exc
+    return {"id": record_id}
+
+
+@router.post("/synthetic-uat", status_code=status.HTTP_201_CREATED)
+async def create_synthetic_uat_client_record(
+    request: Request, identity: dict = Depends(require_clinician)
+) -> dict:
+    """Create a strictly synthetic UAT record; unavailable in production."""
+    if os.getenv("STN_ENVIRONMENT", "").strip().lower() == "production":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Endpoint not found.")
+    payload = await _payload(request)
+    expected = {
+        "record_type", "synthetic_case_id", "data_classification", "purpose",
+    }
+    case_id = payload.get("synthetic_case_id")
+    if (
+        set(payload) != expected
+        or payload.get("record_type") != "synthetic_uat_client"
+        or not isinstance(case_id, str)
+        or re.fullmatch(r"SYNTH-[A-Z0-9-]{3,40}", case_id) is None
+        or payload.get("data_classification") != "synthetic"
+        or payload.get("purpose") != "private_uat"
+    ):
+        raise HTTPException(422, "A valid synthetic UAT record payload is required.")
     try:
         record_id = store.create_record(identity["sub"], identity["org"], payload)
     except (store.StoreNotConfigured, DataKeyError) as exc:
