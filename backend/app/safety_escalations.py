@@ -277,7 +277,7 @@ def resolve(actor: str, org: str, escalation_id: str, body: dict[str, Any]) -> d
     result: dict[str, Any] | None = None
     with db.transaction() as conn:
         row = _load(conn, org, escalation_id)
-        if row is None:
+        if row is None or not _can_access(conn, actor, org, row["client_id"], row["assessment_id"]):
             error, outcome = EscalationNotFound(escalation_id), "denied_or_missing"
         elif row["status"] != "acknowledged":
             error = EscalationStateConflict("An escalation must be acknowledged (owned) before it is resolved.")
