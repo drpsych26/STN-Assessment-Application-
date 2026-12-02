@@ -159,9 +159,18 @@ def test_overdue_ordering_and_configurable_windows(setup, act, monkeypatch):
     assert client.get(f"/v1/safety-escalations/{routine}").json()["overdue"] is False
 
 
-def test_rows_cannot_be_deleted_or_rewritten(setup, act, raw):
+def test_rows_cannot_be_deleted_or_rewritten(setup, act, raw, open_review_pool):
     cid, aid = setup
-    eid = open_one(cid).json()["id"]
+    assert client.post(f"/v1/assessments/{aid}/submit", json={"safety_flags": []}).status_code == 200
+    act(REV, "reviewer")
+    started = client.post(f"/v1/assessments/{aid}/start-review")
+    assert started.status_code == 200, started.text
+    signed = client.post(f"/v1/assessments/{aid}/sign-off", json={"content_hash": started.json()["content_hash"]})
+    assert signed.status_code == 200, signed.text
+    act(CLIN, "clinician")
+    opened = open_one(cid)
+    assert opened.status_code == 201, opened.text
+    eid = opened.json()["id"]
     with pytest.raises(Exception):
         raw("DELETE FROM safety_escalations WHERE id = ?", (eid,))
     with pytest.raises(Exception):
