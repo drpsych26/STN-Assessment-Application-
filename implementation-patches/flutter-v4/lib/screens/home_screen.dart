@@ -138,7 +138,7 @@ class HomeScreen extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 10,
                         letterSpacing: 1.1,
-                        color: Color(0xFF716C7C),
+                        color: Color(0xFF9A91A3),
                         fontWeight: FontWeight.w700,
                       ),
                     ),
