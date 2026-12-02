@@ -1,5 +1,7 @@
 import "package:flutter/material.dart";
 
+import "../widgets/stn_page_frame.dart";
+
 import "../storage/secure_hive.dart";
 import "../models/assessment_models.dart";
 import "result_detail_screen.dart";
@@ -60,7 +62,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
           ),
         ],
       ),
-      body: _loadError != null
+      body: StnPageFrame(child: _loadError != null
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(20),
@@ -95,7 +97,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                   ).then((_) => _refresh()),
                 );
               },
-            ),
+            )),
     );
   }
 }
