@@ -49,6 +49,15 @@ class ApiClient {
   Future<Map<String, dynamic>> assessment(String id) async =>
       _object(await _call("GET", ["v1", "assessments", id]));
 
+  /// Creates an encrypted, clinician-owned client record through the API.
+  ///
+  /// Callers must use synthetic test data until the clinical data schema,
+  /// consent and all production release gates have been approved.
+  Future<Map<String, dynamic>> createClientRecord(
+    Map<String, Object?> payload,
+  ) async =>
+      _object(await _call("POST", ["v1", "clients"], payload));
+
   Future<Map<String, dynamic>> createAssessment({
     required String clientId,
     required String formId,
