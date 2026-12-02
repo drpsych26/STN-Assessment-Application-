@@ -57,6 +57,8 @@ The open backlog includes, among others, issues #65 (HIPC Rule 3A/privacy office
 - Main commit observed: `46804828508cd7b8c030d892029f700cb7f9618a`.
 - README records a successful GitHub Pages deployment on 1 December 2026, run 46556836261, deployed commit `e23bf4b8f9b62e2c2beabd1af28e799bc4e72b9e`.
 - That deployment result does not independently verify public DNS, TLS, HTTP-to-HTTPS redirects or live-page behaviour.
+- Website PR #14 (merged 24 November 2026 as `80c28441ba49a3392c4dabb40d83927820d54cca`) corrected Lifeline and Suicide Crisis Helpline hours to 7am–midnight, kept 1737 as 24/7 and added Samaritans as a 24/7 option. Its PR description records source checking and desktop/mobile rendering tests. This is completed website work, not an outstanding PR.
+- Website PR #12 (merged 24 November 2026 as `921d8ac844fdf21e1a219040abfa6dcfb98137ec`) replaced interim contact details with STN domain email addresses. The PR required successful delivery tests before merging; the prior project handover records forwarding verification on 25 November 2026.
 - Open issue #24 requires owner-side verification of the custom domain, DNS records, TLS certificate, HTTPS enforcement and external smoke tests.
 - Open issue #1 records additional website launch requirements: controlled contact-form delivery test, privacy officer designation, qualified privacy/legal review, device accessibility/UAT and confirmed service availability.
 - Branch `fix/helpline-hours-explicit-2026-12-01` is 12 commits ahead and 2 behind `main`, with a divergent history. It was not merged or opened as a PR because the divergence and full diff require reconciliation first.
