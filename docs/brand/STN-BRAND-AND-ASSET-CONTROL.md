@@ -85,7 +85,9 @@ The colour, surface, body/display font families, navigation treatment and hero i
 | Alert red | `#FF4D5E` | Safety alert state, never colour-only |
 | Caution amber | `#F5B942` | Caution / incomplete information |
 | Positive green | `#3ED598` | Positive state, never colour-only |
-| Standard radius | `14px` | Cards and major panels |
+| Card radius | `18px` | Website-aligned cards and major panels |
+| Input radius | `10px` | Form fields |
+| Primary button | Pill / stadium | Website-aligned primary and secondary actions |
 
 ### Typography and sizing
 
