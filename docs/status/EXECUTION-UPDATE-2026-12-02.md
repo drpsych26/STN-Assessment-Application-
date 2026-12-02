@@ -101,3 +101,31 @@ Outstanding evidence includes:
 ## 9. Release control
 
 No live participant onboarding or identifiable clinical data processing is authorised by this status update. Keep all instruments inactive unless and until the exact instrument version, licence, scoring validation and clinical activation decision are evidenced for the release candidate. A successful CI run, merged PR, staging deployment or working website is not a clinical release approval.
+
+
+## 8. Final post-merge reconciliation — 2 December 2026
+
+The following changes were merged after the earlier sections above were prepared:
+
+| PR | Workstream | Result |
+|---|---|---|
+| #91 | Gradle setup action dependency/security update | Merged; commit 3826ca4e90fc88718ce79afc624e52940a461d52. |
+| #92 | download-artifact action dependency update | Merged; commit f269a42aff74a97572889994dc5d53cd183d5c11. |
+| #104 | Correct production go-live gate against the 2 December audit | Merged; commit d3380e34158458857b4533d4e92853440274c505. The controlling gate now states 0/37 evidence-verified and prohibits identifiable client data/live onboarding until applicable gates pass. |
+| #103 | Reconcile STN execution status after latest merges | Merged; commit fd816febee8b5d106488ff39ddfa8faec2c2830a. |
+
+The latest observed main commit at the time of this update is fd816febee8b5d106488ff39ddfa8faec2c2830a. The merge operations confirm source-control integration only. The GitHub Actions integration did not return pull-request workflow runs for the merge commits, so no post-merge main-branch CI pass is asserted here. CI results recorded above relate to exact PR heads, not necessarily the resulting main commit.
+
+### Current open engineering PRs
+
+PRs #96, #99, #100 and #101 remain open. Their inspected PR-head workflows all completed successfully (5/5, 4/4, 5/5 and 4/4 respectively), but they still lack required independent human review and, where specified, clinical or live identity-provider UAT. They must not be merged solely because CI is green.
+
+### Additional release-control finding
+
+The assessment repository main branch was previously reported unprotected. This continuation did not change branch protection because the available GitHub integration exposes no branch-protection/ruleset write operation. An owner or GitHub administrator must configure required pull-request review, required CI checks, stale-review dismissal and restricted direct pushes. Until then, this repository control remains open.
+
+### Clinical feature scope reminder
+
+The current server-side scoring implementation covers PHQ-9 and GAD-7 only, and STN_ACTIVE_INSTRUMENTS remains empty by default. PCL-5, ASRS-5, AUDIT-C, DAST-10, K10, WHODAS 2.0 and C-SSRS are not implemented/activated. PHQ-9 item 9 currently raises a clinician-review flag only; it is not a risk classification or emergency triage rule. Legacy HTML/browser prototypes use local browser storage and are synthetic demonstration assets, not a clinical system of record. Do not represent the complete Whole Person battery or diagnostic pathway as implemented in the production app.
+
+**Release posture remains unchanged: NOT CLINICALLY SIGNED OFF · NOT CLIENT READY · PRODUCTION GO-LIVE NOT AUTHORISED. Synthetic data only.**
