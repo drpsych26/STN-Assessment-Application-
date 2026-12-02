@@ -5,6 +5,12 @@ import 'package:supportive_therapy_network/screens/home_screen.dart';
 void main() {
   testWidgets('home screen opens crisis support with offline fallback', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+    await tester.scrollUntilVisible(
+      find.text('Crisis and urgent support'),
+      250,
+      scrollable: find.byType(ListView).first,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Crisis and urgent support'));
     await tester.pumpAndSettle();
     expect(find.text('Crisis directory unavailable'), findsOneWidget);
