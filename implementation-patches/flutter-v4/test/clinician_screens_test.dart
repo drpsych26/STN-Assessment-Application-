@@ -233,10 +233,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.calls, isEmpty, reason: "real client identifiers must be rejected before any API write");
 
+    await tester.ensureVisible(find.byKey(const ValueKey("synthetic-case-code")));
     await tester.enterText(
       find.byKey(const ValueKey("synthetic-case-code")),
       "SYNTH-TEST-001",
     );
+    await tester.ensureVisible(save);
     await tester.tap(save);
     await tester.pumpAndSettle();
 
