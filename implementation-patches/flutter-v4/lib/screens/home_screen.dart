@@ -75,9 +75,9 @@ class HomeScreen extends StatelessWidget {
       body: DecoratedBox(
         decoration: const BoxDecoration(
           gradient: RadialGradient(
-            center: Alignment.topLeft,
+            center: Alignment(0.78, -0.82),
             radius: 1.35,
-            colors: [Color(0xFF1C1225), Color(0xFF08070A)],
+            colors: [Color(0xFF391C4E), Color(0xFF08070A)],
             stops: [0, 0.72],
           ),
         ),
