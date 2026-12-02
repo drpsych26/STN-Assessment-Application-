@@ -187,7 +187,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey("clinician-sign-in-button")));
     await tester.pumpAndSettle();
-    expect(find.text("Signed in as rev-1"), findsOneWidget);
+    final signedInLabel = find.text("Signed in as rev-1");
+    await tester.ensureVisible(signedInLabel);
+    expect(signedInLabel, findsOneWidget);
     expect(find.textContaining("Organisation: org-synthetic-1"), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey("clinician-review-queue-entry")));
