@@ -33,7 +33,7 @@
 | `GET /v1/me` | any verified token | Token subject |
 | `GET /v1/me/access` | any verified token | Effective roles, organisation and MFA status |
 | `POST /v1/clients`, `GET/PUT /v1/clients/{id}` | clinician | Owner-scoped encrypted client record |
-| `POST /v1/clients/synthetic-uat` | clinician; non-production only | Create a synthetic-only UAT record; disabled when `STN_ENVIRONMENT=production` |
+| `POST /v1/clients/synthetic-uat` | clinician; non-production only | Create a synthetic-only UAT record; disabled by default; requires `STN_SYNTHETIC_UAT_ENABLED=true` and is unavailable when `STN_ENVIRONMENT=production` |
 | `GET /v1/clients/{id}/assessments` | clinician (owner) | Assessment versions for a client (metadata) |
 | `POST /v1/assessments` | clinician (client owner) | Create a draft (`client_id`, `form_id`, `form_version`, `payload`) |
 | `GET /v1/assessments/{id}` | author, or the assigned reviewer | Read payload, note and current safety flags |
@@ -76,6 +76,9 @@ Status codes: 401 for an invalid token; 403 for a missing role, organisation or 
 The generated OpenAPI document is `openapi.json`. Regenerate it after route changes with `python -c "import json; from app.main import app; print(json.dumps(app.openapi(), indent=2))" > openapi.json`.
 
 ## Configuration
+
+`STN_SYNTHETIC_UAT_ENABLED` defaults off. Set it to `true` only in an isolated non-production UAT environment. The synthetic client endpoint also refuses requests whenever `STN_ENVIRONMENT=production`.
+
 
 | Variable | Purpose |
 |---|---|
