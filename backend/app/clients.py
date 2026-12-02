@@ -63,7 +63,10 @@ async def create_synthetic_uat_client_record(
     request: Request, identity: dict = Depends(require_clinician)
 ) -> dict:
     """Create a strictly synthetic UAT record; unavailable in production."""
-    if os.getenv("STN_ENVIRONMENT", "").strip().lower() == "production":
+    if (
+        os.getenv("STN_ENVIRONMENT", "").strip().lower() == "production"
+        or os.getenv("STN_SYNTHETIC_UAT_ENABLED", "").strip().lower() not in {"true", "1", "yes"}
+    ):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Endpoint not found.")
     payload = await _payload(request)
     expected = {
