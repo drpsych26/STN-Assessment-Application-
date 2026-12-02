@@ -76,12 +76,12 @@ The colour, surface, body/display font families, navigation treatment and hero i
 | Brand purple | `#AF2CFF` | Primary action, active focus, restrained accent |
 | Purple dim | `#7C1FC9` | Secondary accent / progress gradient |
 | Canvas | `#08070A` | App background |
-| Panel | `#121016` | Main cards and surfaces |
-| Raised panel | `#17141C` | Inputs and selected option surfaces |
+| Panel | `#14121B` | Main cards and surfaces |
+| Raised panel | `#1B1723` | Inputs and selected option surfaces |
 | Primary text | `#F7F4FA` | Headings and question text |
 | Secondary text | `#C8BFD0` | Supporting copy |
 | Faint text | `#9A91A3` | Metadata and secondary labels (reduced contrast intentionally reserved for nonessential metadata) |
-| Divider | `rgba(255,255,255,0.10)` | Borders and separators |
+| Divider | `#332A3C` | Borders and separators |
 | Alert red | `#FF4D5E` | Safety alert state, never colour-only |
 | Caution amber | `#F5B942` | Caution / incomplete information |
 | Positive green | `#3ED598` | Positive state, never colour-only |
@@ -105,7 +105,7 @@ The colour, surface, body/display font families, navigation treatment and hero i
 
 ### Lighting, surfaces and motion
 
-The approved prototype uses a near-black canvas with a subtle radial plum illumination from the upper-left. Cards remain flat, dark panels with a fine low-contrast border; avoid heavy shadows, bright gradients, glass effects or glow over the logo. Purple glow may be used only as a subtle UI selection/focus treatment. Respect reduced-motion preferences and provide a visible keyboard-focus outline.
+The approved website uses a near-black canvas with a radial plum illumination from the upper-right / upper-centre hero region. Cards remain flat, dark panels with a fine low-contrast border; avoid heavy shadows, bright gradients, glass effects or glow over the logo. Purple glow may be used only as a subtle UI selection/focus treatment. Respect reduced-motion preferences and provide a visible keyboard-focus outline.
 
 ### Flutter implementation record
 
