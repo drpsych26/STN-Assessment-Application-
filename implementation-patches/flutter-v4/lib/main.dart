@@ -23,12 +23,12 @@ Future<void> main() async {
 ThemeData _stnTheme() {
   const purple = Color(0xFFAF2CFF);
   const canvas = Color(0xFF08070A);
-  const panel = Color(0xFF121016);
-  const panelRaised = Color(0xFF17141C);
-  const ink = Color(0xFFF3F1F6);
-  const inkDim = Color(0xFFA7A2B3);
-  const inkFaint = Color(0xFF716C7C);
-  const line = Color(0x1AFFFFFF);
+  const panel = Color(0xFF14121B);
+  const panelRaised = Color(0xFF1B1723);
+  const ink = Color(0xFFF7F4FA);
+  const inkDim = Color(0xFFC8BFD0);
+  const inkFaint = Color(0xFF9A91A3);
+  const line = Color(0xFF332A3C);
 
   final scheme = ColorScheme.fromSeed(
     seedColor: purple,
@@ -36,7 +36,7 @@ ThemeData _stnTheme() {
   ).copyWith(
     primary: purple,
     onPrimary: const Color(0xFF0A0510),
-    secondary: const Color(0xFFC99BEA),
+    secondary: const Color(0xFFD39CFF),
     surface: panel,
     onSurface: ink,
     error: const Color(0xFFFF4D5E),
