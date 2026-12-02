@@ -19,21 +19,23 @@ from .store import RecordDisposed, RecordNotFound, client_row
 
 RULE3A_START = date(2026, 5, 1)
 SOURCE_TYPES = {"referral", "clinician_third_party", "imported_record", "integration", "other"}
+# Candidate grounds mirror HIPC Rule 3A(3)–(4). These are labels only:
+# recording one does not establish that the statutory test is met.
 EXCEPTION_CODES = {
     "previously_made_aware",
     "prejudice_individual_interests",
     "prejudice_collection_purpose",
     "not_reasonably_practicable",
-    "law_enforcement",
-    "public_revenue",
+    "maintenance_of_law",
+    "protection_of_public_revenue",
     "court_or_tribunal_proceedings",
     "serious_public_health_or_safety_threat",
-    "serious_other_individual_safety_threat",
+    "serious_threat_to_another_individual",
     "publicly_available_information",
-    "family_or_genetic_history",
+    "family_or_genetic_history_from_individual",
     "not_identifiable",
-    "statistics_not_identifiable_on_publication",
-    "research_ethics_approved_not_identifiable_on_publication",
+    "statistical_use_not_identifiable_on_publication",
+    "ethics_approved_research_not_identifiable_on_publication",
 }
 NOTICE_METHODS = {"secure_email", "letter", "phone", "in_person", "secure_portal", "other"}
 EVIDENCE_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,119}$")
