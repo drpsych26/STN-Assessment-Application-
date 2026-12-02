@@ -216,6 +216,12 @@ def test_symlink_artifact_is_rejected(repo):
 def test_approvals_require_a_trusted_cryptographic_signature(repo, monkeypatch):
     records = full_evidence(repo)
     approval = next(r for r in records if r["gate_id"] == "G12")
+    approval["signature"] = "not-base64!"
+    g = status(decide(repo, records), "G12")
+    assert g.status == rg.BLOCKED and any("signature is invalid" in x for x in g.reasons)
+
+    records = full_evidence(repo)
+    approval = next(r for r in records if r["gate_id"] == "G12")
     approval["signature"] = base64.b64encode(b"not-a-valid-signature").decode("ascii")
     g = status(decide(repo, records), "G12")
     assert g.status == rg.BLOCKED and any("signature is invalid" in x for x in g.reasons)
