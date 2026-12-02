@@ -20,12 +20,12 @@ Rules the engine enforces (`backend/app/release_gates.py`):
 
 - Each gate needs specific evidence kinds and approval roles; see the gate table in the generated dashboard.
 - Evidence lives on `main`, never in the candidate commit (a commit cannot name its own hash). The candidate must already be on `main`.
-- An artifact in the repository must exist in the `main` checkout that holds the evidence and match `artifact_sha256`. An external artifact must be an `https://` URL with the document's SHA-256; the engine reports that it could not verify it.
-- An approval names the approver, their role and organisation, and points to the signed record as its artifact. The approver cannot be the person who recorded it. Clinical approvals need a professional registration identifier, which a person must check on the public register.
+- Every artifact must be a repository-relative file in the controlled evidence checkout and match `artifact_sha256`. External URLs are rejected because the engine does not fetch their payloads and cannot verify their checksums.
+- Every approval and independent pen-test attestation must carry an Ed25519 signature over the canonical evidence record. The signing key ID must resolve to a trusted identity in protected runtime configuration `STN_APPROVER_TRUSTED_KEYS_JSON`; the public key, name, role, organisation and (for clinical approvers) registration identifier must match that trusted record. Missing trust configuration or invalid signatures block the gate. Clinical registration still requires a separate authoritative register check by the accountable reviewer.
 - G08 must be performed by an organisation independent of STN. G13 stays blocked until G01–G12 pass.
 - A `fail` record for the commit fails the gate.
 - Synthetic CI runs and self-declared "done" statements are not release evidence for G04–G13. Evidence for those gates comes from the accountable people and environments named in each gate.
 
-Do not put identifiable client information in artifacts. Store confidential documents (signed sign-offs, penetration-test reports) in the controlled evidence store and record them here by `https://` URL and SHA-256.
+Do not put identifiable client information in artifacts. Store confidential documents in the controlled evidence store; create a non-identifying, signed evidence attestation artifact in the restricted release evidence checkout and record its SHA-256. Keep the approver trust-key JSON in protected runtime configuration, not in the repository. The organisation must establish and audit each trust anchor before accepting its signatures.
 
 Run: `cd backend && python -m app.release_gates --commit <sha> --evidence ../release/evidence/current.json --format markdown`
