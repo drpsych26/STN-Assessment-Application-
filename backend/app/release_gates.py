@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import binascii
 import hashlib
 import json
 import os
@@ -237,7 +238,7 @@ def _verify_approver_signature(e: Evidence) -> str | None:
         signature_bytes = base64.b64decode(e.signature, validate=True)
         public_key = Ed25519PublicKey.from_public_bytes(public_bytes)
         public_key.verify(signature_bytes, _approval_payload(e))
-    except (ValueError, TypeError, InvalidSignature):
+    except (ValueError, TypeError, binascii.Error, InvalidSignature):
         return "approver signature is invalid"
     return None
 
