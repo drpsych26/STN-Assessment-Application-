@@ -78,7 +78,7 @@ These cannot be completed by engineering changes. Each needs the STN owner or an
 8. **Security:** commission an independent penetration test and remediate its findings.
 9. **Clinical safety:** approve the clinical safety case, the hazard log, the safety-flag acknowledgement and escalation SOP, and clinician scope and sign-off authority.
 10. **Insurance:** professional indemnity, cyber and public liability cover appropriate to the service.
-11. **Repository visibility:** `drpsych26/e-STN-Whole-Person-Assessment` is currently **public**, while repository records state it should remain private. Decide whether to make it private.
+11. **Repository visibility:** `drpsych26/e-STN-Whole-Person-Assessment` is **private** (verified from authenticated GitHub repository metadata on 2 December 2026). Historical public exposure remains a separate review item: changing visibility does not remove public history, forks, clones or cached copies. The `main` branch was reported unprotected at the same inspection; branch-protection/ruleset configuration remains outstanding.
 12. **Retention period:** obtain legal advice on the minimum retention period and how it is counted (Health (Retention of Health Information) Regulations 1996 and any other obligation) before `STN_RETENTION_PERIOD_DAYS` is set or any record is disposed of.
 13. **Organisation model:** decide how organisations are represented in the identity provider (claim `stn_org` or one tenant per organisation via `tid`) and the access-review process for membership.
 14. **Final release approval:** formal go-live sign-off for the exact release version.
@@ -99,3 +99,13 @@ This section records work completed on 25 November 2026. It does not tick any ga
 - **Website:** contact-address change (website PR #12) was merged on 24 November 2026, before forwarding was verified. Website README status update merged as PR #13 on 25 November 2026.
 - **Repository visibility:** item 11 above remains open. The repository is currently public.
 - **Engineering state:** main is at `0337d87` (PR #58). Draft PR #52 is still marked not for merge.
+
+## Status update — 2 December 2026
+
+- **Repository visibility:** the assessment repository is now private, confirmed by authenticated GitHub metadata. Historical public exposure still requires review.
+- **Branch controls:** GitHub reported the assessment repository `main` branch as unprotected, with required status-check enforcement off. The website repository `main` branch was also reported unprotected. No branch-protection changes were made during this review.
+- **Current assessment main:** `1f51358c067f12712e387193ef49adce2de2555b` after the execution-reconciliation record was merged.
+- **Record-bound scoring:** PR #90 is open and remains a draft. Its current head `eb5f8b273466b1530646bffbcd96d77523cc23ad` passed five latest-head CI workflows (Flutter web, infrastructure, API foundation, static quality and verification). It has no independent review recorded and is not merged.
+- **Release evidence:** `docs/status/RELEASE-READINESS.md` continues to report G01–G13 as evidence-gated; no production gate is passed by this update.
+
+This update records repository metadata and engineering evidence only. It does not change the production release decision or authorise identifiable client use.
