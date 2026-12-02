@@ -132,7 +132,7 @@ ThemeData _stnTheme() {
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(18),
         side: const BorderSide(color: line),
       ),
     ),
@@ -176,7 +176,7 @@ ThemeData _stnTheme() {
         foregroundColor: const Color(0xFF0A0510),
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: const StadiumBorder(),
         textStyle: const TextStyle(
           fontFamily: "Manrope",
           fontSize: 14,
@@ -190,7 +190,7 @@ ThemeData _stnTheme() {
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         side: const BorderSide(color: line),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: const StadiumBorder(),
         textStyle: const TextStyle(
           fontFamily: "Manrope",
           fontSize: 14,
