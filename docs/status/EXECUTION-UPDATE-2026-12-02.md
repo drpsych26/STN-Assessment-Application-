@@ -1,86 +1,103 @@
-# STN execution update — 2 December 2026
+# STN execution update — post-merge reconciliation, 2 December 2026
 
-**Purpose:** reconcile the 2 December owner-supplied master status audit against the live GitHub repositories and record work undertaken in this execution session.
+**Purpose:** update the earlier 2 December status record after the latest GitHub changes and identify the remaining engineering and external release blockers.
 
-**Release posture remains unchanged: NOT CLINICALLY SIGNED OFF · NOT CLIENT READY · PRODUCTION GO-LIVE NOT AUTHORISED.** Synthetic data and non-production environments only.
+**Release posture: NOT CLINICALLY SIGNED OFF · NOT CLIENT READY · PRODUCTION GO-LIVE NOT AUTHORISED.** Synthetic data and non-production environments only. This status is not a release certificate.
 
-## 1. Live repository facts
+## 1. Changes completed in this continuation
 
-| Item | Live verification | Status |
+| PR | Workstream | Result |
 |---|---|---|
-| Application repository | `drpsych26/e-STN-Whole-Person-Assessment` | **Private** |
-| Application default branch | `main`, current PR base `e721998253f479bb51c5559f9218ece13c84ebf3` | Verified |
-| Website repository | `drpsych26/STN-Website` | Public |
-| Website custom-domain file | `CNAME` contains `supportivetherapy.network` | Verified in main |
-| Website Pages workflow | Latest observed main deployment run 46597512412 completed successfully on 1 December 2026, commit `46804828508cd7b8c030d892029f700cb7f9618a` | Workflow success only; not proof of live TLS |
-| Live website HTTPS / redirect / 404 | External website endpoint could not be independently loaded by the verification client | **Unverified** |
-| App branch protection | Earlier repository inspection showed branch protection disabled; current integration cannot change or retrieve protection settings | Owner action required |
+| #98 | Apply STN visual identity to Flutter UI | **Merged** by squash; merge commit `097e1e2403bb5b18e1a905505f29b2110ef81ac8`. Recorded static-quality, Flutter web validation and verification workflows passed on the reviewed head. |
+| #102 | Execution and release-readiness documentation | **Merged** by squash; merge commit `f2678c8056e754e81a7f929eca80e3deb66dc333`. Recorded static-quality, Flutter web validation and verification workflows passed on the reviewed head. |
 
-## 2. Reconciliation of the historical PR stack
+These merges are source-control changes only. They do not represent deployment to Azure, a client-ready clinical service, or approval to process identifiable health information.
 
-The owner-supplied audit describes PRs #52–73 as open. That is no longer the live GitHub state.
+## 2. Current engineering PRs — do not blind-merge
 
-| PR | Live state | Result |
-|---|---|---|
-| #52 | Closed, draft | Not merged; superseded |
-| #59 | Closed | Merged |
-| #60 | Closed | Merged |
-| #62 | Closed | Not merged |
-| #63 | Closed | Merged |
-| #64–72 | Closed | Not merged |
-| #73 | Closed | Merged |
+The following PRs remain open and have successful recorded CI at the inspected heads:
 
-The current open application PR set at the time of the initial audit was #96 and #98–101; this status record is proposed as documentation PR #102. No open PRs were returned for the website repository. The old PR stack must not be blindly merged or treated as current work.
-
-## 3. Current application PRs
-
-| PR | Workstream | CI / review posture at update | Merge decision |
+| PR | Workstream | Recorded CI | Review / release condition |
 |---|---|---|---|
-| #96 | Persist screening results in encrypted, owner-scoped assessment records | All five observed CI workflows completed successfully | Do not merge until independent human code review; no clinical threshold or instrument activation change |
-| #98 | Apply website visual identity to Flutter UI | Static checks passed; Flutter widget validation still running after test corrections | UI-only; merge only after all checks pass |
-| #99 | DEV-F01 / DEV-F02 safety escalation access and resolution controls | SQLite, Redis, PostgreSQL, container and security-scan jobs passed; Flutter / verification checks still running | Independent security and clinical workflow review required |
-| #100 | DEV-F04 / DEV-F05 release-gate evidence and approver verification | Release-gate tests, API foundation and Flutter build jobs passed; verification workflow still running | Independent security review and protected trust-key provisioning required |
-| #101 | Entra canonical principal keying | SQLite, Redis, PostgreSQL, container, security-scan and Flutter validation jobs passed; verification workflow still running | Independent identity review and live Entra UAT required |
+| #96 | Encrypted, owner-scoped screening result persistence and audit transaction | 5/5 observed workflows passed: infrastructure, static quality, API foundation, Flutter web validation and verification | Only review recorded is a COMMENTED review by the PR author. Independent human code/security review remains mandatory. Keep all instruments inactive pending G05 evidence. |
+| #99 | DEV-F01 / DEV-F02 safety escalation access and resolution | 4/4 observed workflows passed: static quality, API foundation, Flutter web validation and verification | No independent review recorded. Requires independent security review and registered-clinician review of the escalation workflow. |
+| #100 | DEV-F04 / DEV-F05 release evidence and approver verification | 5/5 observed workflows passed: static quality, release gates G01–G13, API foundation, Flutter web validation and verification | No independent review recorded. Requires independent security review and protected trust-anchor provisioning. Cryptographic signatures do not independently establish professional registration. |
+| #101 | Entra tenant/object canonical identity | 4/4 observed workflows passed: static quality, API foundation, Flutter web validation and verification | No independent review recorded. Requires identity/security review and live Entra External ID UAT before enabling Entra mode. |
 
-### Engineering findings addressed in proposed code
+CI results are attached to the exact inspected PR heads. They are not evidence of live Azure integration, production configuration, clinical validation, legal compliance or penetration testing. Do not merge these changes until the stated independent reviews and any resulting remediation are complete.
 
-- **DEV-F01:** PR #99 scopes escalation access to the owning clinician or the reviewer assigned to the linked assessment. The clinical queue is case-filtered; admins retain a metadata-only monitoring queue.
-- **DEV-F02:** PR #99 requires the current escalation owner to resolve and a signed-off assessment for the same client and organisation as supporting documentation. Signed-off assessment immutability remains enforced by database triggers.
-- **DEV-F03:** the current main branch already persists the acknowledgement deadline at escalation creation and has migration support for existing records. The deadline is not recalculated when configuration changes.
-- **DEV-F04:** PR #100 rejects external URLs as proof artifacts because the engine cannot fetch and verify their contents. A digest typed beside an external URL cannot pass a gate.
-- **DEV-F05:** PR #100 requires Ed25519 signatures bound to the release commit, evidence digest, outcome, recorder and approver identity, with the key identity resolved from protected runtime configuration. No trust anchors have yet been provisioned.
-- **IDP-001:** PR #101 adds opt-in `entra:<tid>:<oid>` canonical principal keying, a tenant allowlist, pairwise-subject history and audit events. The default remains provider-`sub` mode. No email-based linking or automatic account relinking is introduced.
-- **MFA:** request-time checks of verified `amr`, `acr` and `acrs` claims are already implemented in the current RBAC layer. Live Entra claim delivery remains untested.
+## 3. Engineering remediation status
 
-These PRs are proposed changes, not merged or deployed changes. CI success is engineering evidence only.
+- **DEV-F01:** candidate fix in PR #99 restricts escalation access to the owning clinician or assigned reviewer for the linked assessment; admin access is metadata-only.
+- **DEV-F02:** candidate fix in PR #99 requires the current escalation owner and a signed-off assessment for the same client and organisation to resolve an escalation.
+- **DEV-F03:** migration 008 on main persists the acknowledgement deadline at escalation creation. Historical values backfilled from configured defaults cannot reconstruct unknown historical environment settings.
+- **DEV-F04:** candidate fix in PR #100 rejects external URLs as evidence and verifies signed evidence records against configured trusted keys.
+- **DEV-F05:** candidate fix in PR #100 requires Ed25519 signatures and trusted key metadata. No production trust anchors are provisioned; registration must still be checked against the authoritative professional register.
+- **IDP-001:** candidate fix in PR #101 adds opt-in `entra:<tid>:<oid>` canonical identity, validates tenant allowlists and retains pairwise `sub` for token validation/audit. Default mode remains `sub`; no email-based linking or automatic account relinking.
+- **MFA:** request-time checks of verified `amr`, `acr` and `acrs` are implemented in the RBAC layer. Real Entra claim delivery and policy behaviour remain untested in a live tenant.
+- **Screening persistence:** PR #96 proposes encrypted, owner-scoped draft persistence and atomic audit logging. This is not a substitute for production database, key management, backup, retention and access-control UAT.
 
-## 4. Source and history reconciliation
+## 4. Infrastructure and deployment runbook findings
 
-The owner-referenced Phase 3 commit `56b15b0` and branch `d3a9593` were not found in the remote branch search. The uploaded files available in this execution include Flutter MVP source packs v2–v4 and the coding pack, but no Git bundle, patch, pack file or embedded `.git` history. The original Phase 3 history cannot be reconstructed or certified from these materials.
+The current `docs/operations/DEPLOYMENT-RUNBOOK.md` is an engineering runbook, not evidence that production infrastructure exists or has been deployed.
 
-**Required input:** the original Git bundle or a verified repository export containing the missing commit ancestry. Do not synthesize or recreate commit history and present it as recovered source.
+The runbook describes a **staging** deployment path and explicitly records unresolved items:
+- No production deployment workflow is provided.
+- Production registry pushes from inside the network, image signing, WAF/edge architecture, production SKU/availability decisions and go-live gates remain open.
+- No operator access path into the private VNet is provisioned for restore drills and maintenance.
+- Forwarded-client-IP trust is intentionally disabled pending verification of App Service proxy behaviour.
+- Staging restore verification requires an operator path into the VNet that is not currently in the kit.
+- DNS custom-domain binding requires owner-side DNS changes and certificate binding.
+- Azure pricing, budget owner approval and budget alerts must be confirmed before provisioning chargeable resources.
 
-## 5. Website and corporate verification
+The supplied deployment checklist also says the browser demonstration is not a clinical record system until approved OIDC/JWT authentication, managed PostgreSQL persistence, privacy/consent, audit, safety escalation, retention, security testing and clinical governance are implemented and approved.
 
-- Website main contains the custom-domain CNAME and its latest observed Pages deployment workflow completed successfully. The external endpoint could not be independently verified for HTTPS enforcement, redirect behaviour, active 404 response, or browser/device rendering.
-- The owner-supplied audit reports that a Companies Register mirror showed Supportive Therapy Network Limited (NZBN 9429052750977) as Registered and recorded the 24 June 2026 annual return. This session did not independently retrieve that mirror record or the official extract. Neither a mirror result nor the Companies Register extract clears separate IRD tax or regulatory flags.
-- The official Companies Register extract has not been downloaded or attached to the CORP-001 evidence folder.
+**No Azure subscription, production resources, production database, Entra tenant, Key Vault trust anchors or production deployment were created by this execution.**
 
-## 6. Mandatory external gates still open
+## 5. Website and corporate status
 
-The owner-supplied audit records 0 of 37 instruments as fully signed and evidence-verified. This session has not created or fabricated signatures, clinical registrations, legal opinions, penetration-test certificates, insurance evidence, DPAs, board resolutions or pilot authorisations.
+- App repository `drpsych26/e-STN-Whole-Person-Assessment` is private.
+- Website repository `drpsych26/STN-Website` remains public.
+- Website Pages deployment run 46597512412 completed successfully on 1 December 2026. This confirms the workflow run only; live TLS, HTTP-to-HTTPS redirect, 404 behaviour and browser/device rendering remain unverified.
+- A third-party Companies Register mirror search result currently reports NZBN 9429052750977 as Registered and records the 24 June 2026 annual return. This is not an official Companies Office extract and does not resolve the Gazette notice or independently establish IRD tax compliance.
+- The official Companies Register extract and separate IRD status confirmation remain outstanding.
+- The owner-supplied seven-alias mail test from 28 November recorded no bounces; this was not re-tested in this execution.
 
-Outstanding external requirements include:
+## 6. Source-history reconciliation
 
-1. Official Companies Register extract and separate IRD status confirmation.
-2. Registered NZ Clinical Lead appointment, registration verification and signed decisions D-FORM-01, D-SAFE-01–08, D-ROUTE-01 and D-PLAN-01.
-3. Formal Privacy Officer appointment and acceptance.
-4. NZ legal opinions for REG-002, REG-003 and CHILD-001, plus signed scope-of-service determination.
-5. Executed DPAs, hosting/subprocessor assessment, instrument licences and insurance evidence.
-6. Independent penetration test and security review.
-7. STN-controlled Azure subscription, Entra tenant, Key Vault, PostgreSQL, immutable audit storage and completed restore drill.
-8. Clinical UAT, operational readiness, controlled pilot approval and board/director release certificate.
+The owner-referenced Phase 3 commit `56b15b0` and branch `d3a9593` were not found in the remote branch search. The supplied Flutter MVP ZIP packs contain source scaffolds but no Git bundle or embedded repository history. The original Phase 3 ancestry cannot be reconstructed or certified from these files.
 
-## 7. Final control
+**Required input:** the original Git bundle or a verified repository export containing the missing commit ancestry. Do not fabricate or synthesize history and describe it as recovered.
 
-No application PR in this update is a production release. No live participant onboarding is permitted. The production release gate must be evaluated against the exact candidate commit after every required technical, legal, privacy, clinical and operational evidence item has been verified.
+## 7. External clinical, legal, privacy and security gates
+
+The owner-supplied master audit records **0 of 37 instruments fully signed and evidence-verified**. No external signatures or certificates have been fabricated.
+
+Outstanding evidence includes:
+1. Official Companies Register extract and separate IRD compliance confirmation.
+2. Director governance and delegations executed by authorised parties.
+3. Registered NZ Clinical Lead appointment, written acceptance and authoritative registration verification.
+4. Privacy Officer appointment and written acceptance.
+5. Written NZ legal opinions for HDSS Act coverage, SaMD classification, Children's Act applicability and scope-of-service boundaries.
+6. Completed privacy impact and overseas-processing assessments, executed DPAs and tested rights/breach workflows.
+7. Commercial permissions/licences and approved scoring references for every instrument to be activated.
+8. Signed clinical workflows and decisions D-FORM-01, D-SAFE-01–08, D-ROUTE-01 and D-PLAN-01.
+9. Independent penetration test, remediation evidence and security acceptance.
+10. Production Entra UAT, MFA/role testing and approved administrator-led legacy account relinking.
+11. Production backup/restore drill, immutable audit storage verification, incident response and continuity exercises.
+12. Clinical UAT, controlled pilot protocol, release gate certificate and board/director pilot authorisation tied to an exact commit SHA.
+
+## 8. Required continuation sequence
+
+1. Close owner-controlled Phase A tasks: official corporate extract, DNS/HTTPS verification, website settings, repository branch protection and source bundle recovery.
+2. Obtain independent reviews of PRs #96, #99, #100 and #101; remediate findings; re-run all checks; merge only after review.
+3. Complete the staging deployment using synthetic data and record the exact Azure workflow, resource configuration, test evidence and costs.
+4. Resolve the runbook's VNet operator access, restore-drill, trusted proxy, DNS, budget and production architecture decisions.
+5. Provision production identity, infrastructure, secrets, database, audit storage and deployment controls only after the owner and security approvals.
+6. Complete all corporate, clinical, privacy, legal, licensing, vendor and insurance instruments.
+7. Conduct external penetration testing, live Entra UAT, restore drills, desktop/tablet/mobile UAT and clinical workflow validation.
+8. Evaluate G01–G13 against the exact release candidate and signed evidence. Obtain the required board/director pilot certificate before any live participant onboarding.
+
+## 9. Release control
+
+No live participant onboarding or identifiable clinical data processing is authorised by this status update. Keep all instruments inactive unless and until the exact instrument version, licence, scoring validation and clinical activation decision are evidenced for the release candidate. A successful CI run, merged PR, staging deployment or working website is not a clinical release approval.
