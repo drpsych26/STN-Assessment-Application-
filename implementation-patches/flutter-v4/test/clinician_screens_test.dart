@@ -72,7 +72,7 @@ class _FakeApi implements ApiTransport {
     ApiResponse ok(Object value) => ApiResponse(200, jsonEncode(value));
     switch ("$method $path") {
       case "GET /v1/me/access":
-        return ok({"subject": "clin-1", "roles": clinician ? ["clinician"] : ["reviewer"], "organisation": "org-synthetic-1", "mfa": true});
+        return ok({"subject": clinician ? "clin-1" : "rev-1", "roles": clinician ? ["clinician"] : ["reviewer"], "organisation": "org-synthetic-1", "mfa": true});
       case "POST /v1/clients":
         expect(jsonDecode(body!), {
           "record_type": "synthetic_uat_client",
