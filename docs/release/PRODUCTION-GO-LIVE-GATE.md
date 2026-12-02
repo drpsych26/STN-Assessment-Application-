@@ -1,8 +1,10 @@
 # STN Production Go-Live Gate
 
-**Status: EXTERNAL APPROVALS OWNER-REPORTED; PRODUCTION GO-LIVE NOT VERIFIED**
+**Status: NOT CLINICALLY SIGNED OFF · NOT CLIENT READY · PRODUCTION GO-LIVE NOT AUTHORISED**
 
-This document separates external approval from verified production deployment. **The owner reports that all required external clinical, governance, instrument, privacy, security and operational approvals are complete and held in controlled external records, including clinical sign-off reference CR-01 (reconfirmed 1 December 2026).** The signed artifacts, approver credentials, exact release version, scope and conditions have not been independently verified in this repository. Until indexed and checked, this is an owner-reported status, not evidence that a release gate has passed. Technical implementation, live identity, infrastructure, scoring persistence, security verification, recovery and production release controls remain separate mandatory gates.
+The controlling owner-supplied Master Status, Evidence Audit & Continuation Plan dated 2 December 2026 records **0 of 37 governance, clinical, legal, privacy, security and operational instruments as fully signed and evidence-verified**. This current audit supersedes earlier owner-reported approval statements and references in historical sections below. No clinical approval, legal opinion, professional registration, instrument licence, insurance certificate, penetration-test certificate, executed DPA, board resolution or pilot authorisation is treated as verified unless its source document, issuer, signature, scope, date and exact release applicability have been checked and recorded.
+
+Use synthetic data and non-production environments only. Do not process identifiable client health information or onboard live participants until all applicable release gates are passed for one exact candidate commit and formally authorised. This document is a control checklist, not a legal opinion or clinical approval.
 
 ## Verified engineering state (15 November 2026)
 
@@ -53,7 +55,7 @@ This document separates external approval from verified production deployment. *
 - [ ] Complete security testing, vulnerability remediation and incident response procedures.
 - [ ] Complete accessibility and UAT on phone, tablet and desktop.
 - [ ] Approve operational support, monitoring, service continuity and change control.
-- [ ] Map the owner-confirmed clinical validation evidence to the exact release version in the confidential evidence store.
+- [ ] Obtain and independently verify all required clinical validation and approval evidence against the exact release version in the controlled evidence store. The 2 December 2026 master audit records 0/37 instruments fully verified.
 - [ ] Obtain final authorised production release approval.
 
 ### Public website
@@ -97,15 +99,38 @@ This section records work completed on 25 November 2026. It does not tick any ga
 
 - **Public contact channel (operational, not a gate item):** the published website addresses (info, help, partnership, investors, support, accounts, privacy at the STN domain) now forward through ImprovMX to the STN Gmail account. Delivery was confirmed from the ImprovMX delivery log, with the test message received in the inbox on 25 November 2026. Forwarding must be re-tested after any DNS or forwarding change.
 - **Website:** contact-address change (website PR #12) was merged on 24 November 2026, before forwarding was verified. Website README status update merged as PR #13 on 25 November 2026.
-- **Repository visibility:** item 11 above remains open. The repository is currently public.
-- **Engineering state:** main is at `0337d87` (PR #58). Draft PR #52 is still marked not for merge.
+- **Historical repository visibility note (superseded):** this 25 November entry recorded the assessment repository as public. Authenticated GitHub metadata on 2 December 2026 confirms it is now private.
+- **Historical engineering snapshot:** main at `0337d87` and the PR #52 draft status were accurate only for the 25 November snapshot; do not use them as current repository state.
 
-## Status update — 2 December 2026
+## Status update — 2 December 2026 (reconciled)
 
-- **Repository visibility:** the assessment repository is now private, confirmed by authenticated GitHub metadata. Historical public exposure still requires review.
-- **Branch controls:** GitHub reported the assessment repository `main` branch as unprotected, with required status-check enforcement off. The website repository `main` branch was also reported unprotected. No branch-protection changes were made during this review.
-- **Current assessment main:** `1f51358c067f12712e387193ef49adce2de2555b` after the execution-reconciliation record was merged.
-- **Record-bound scoring:** PR #90 is open and remains a draft. Its current head `eb5f8b273466b1530646bffbcd96d77523cc23ad` passed five latest-head CI workflows (Flutter web, infrastructure, API foundation, static quality and verification). It has no independent review recorded and is not merged.
-- **Release evidence:** `docs/status/RELEASE-READINESS.md` continues to report G01–G13 as evidence-gated; no production gate is passed by this update.
+### Repository and engineering
+- The assessment repository `drpsych26/e-STN-Whole-Person-Assessment` is private. Historical public exposure remains a separate risk requiring review; changing visibility does not remove forks, clones, cached copies or prior exposure.
+- The assessment repository `main` branch is currently reported by GitHub as **unprotected**. Branch protection/ruleset enforcement remains an owner action. Required status checks and independent-review requirements must be configured before routine merges.
+- Current observed assessment `main` commit after the latest merges: `f269a42aff74a97572889994dc5d53cd183d5c11`.
+- PR #98 (Flutter visual identity) merged as `097e1e2403bb5b18e1a905505f29b2110ef81ac8`; recorded static quality, Flutter web validation and verification passed.
+- PR #102 (execution status documentation) merged as `f2678c8056e754e81a7f929eca80e3deb66dc333`; recorded static quality, Flutter web validation and verification passed.
+- Dependabot PR #91 (Gradle setup action security update) merged as `3826ca4e90fc88718ce79afc624e52940a461d52`; five recorded CI checks passed on its PR head before merge.
+- Dependabot PR #92 (download-artifact action update) merged as `f269a42aff74a97572889994dc5d53cd183d5c11`; five recorded CI checks passed on its PR head before merge.
+- PR #96 (screening persistence), #99 (safety escalation access/resolution), #100 (release evidence signatures) and #101 (Entra principal keying) remain open. Their inspected PR-head CI workflows passed, but independent human review is not recorded for #99–101. PR #96 has only a COMMENTED self-review by the author. These are not authorised to merge until independent review and applicable clinical/identity/security UAT are complete.
+- PR #103 (post-merge execution status correction) is a documentation-only PR; its CI was still running at the last check. Do not treat it as merged until GitHub confirms it.
+- The historical PR #90 statement above is obsolete; current screening persistence work is tracked in PR #96.
+- No application PR merge in this update deployed a production service or authorised identifiable client use.
 
-This update records repository metadata and engineering evidence only. It does not change the production release decision or authorise identifiable client use.
+### Infrastructure and production deployment
+- `.github/workflows/deploy-staging.yml` is a manual staging deployment workflow. It requires configured Azure environment variables, federated identity, provisioned infrastructure and secrets; no staging or production deployment was performed in this execution.
+- `infra/azure/production.bicepparam` is a production parameter file for review. Its own comments state there is deliberately no production deployment workflow because the go-live gate is not signed.
+- The deployment runbook records unresolved owner/engineering decisions: private VNet operator access for restore drills, trusted forwarded-client-IP handling, production registry/image-signing path, WAF/edge design, production SKU/availability confirmation for New Zealand North, DNS custom-domain binding, Azure budget approval and production deployment workflow.
+- No STN production Azure subscription/resources, production PostgreSQL database, production Entra tenant, Key Vault trust anchors, immutable production audit store, production signing keys or production deployment workflow were created or verified in this execution.
+
+### Corporate and public website
+- A third-party Companies Register mirror currently reports NZBN 9429052750977 as Registered and records an annual return filed 24 June 2026. This is not an official Companies Office extract and does not establish separate IRD compliance or absence of enforcement flags.
+- The official Companies Register extract and separate IRD status confirmation remain outstanding.
+- Website Pages workflow run 46597512412 completed successfully on 1 December 2026. This is workflow evidence only. Live HTTPS certificate, HTTP-to-HTTPS redirect, active 404, custom-domain routing and browser/device rendering remain unverified.
+- The owner-supplied 28 November email-alias retry audit reports zero bounces; it was not independently retested in this execution.
+
+### External release evidence
+- The 2 December owner-supplied master audit records 0/37 instruments fully signed and verified. No external authorisations or evidence have been fabricated or inferred.
+- Registered NZ Clinical Lead appointment and registration verification, Privacy Officer appointment, legal opinions, executed DPAs, instrument licences, insurance, independent penetration test, live Entra UAT, restore drill, clinical UAT and board pilot authorisation remain open.
+
+This status update supersedes inconsistent earlier approval claims and stale repository snapshots in this document. It does not change the release decision: **synthetic data only; no identifiable clinical production use; no live participant onboarding.**
