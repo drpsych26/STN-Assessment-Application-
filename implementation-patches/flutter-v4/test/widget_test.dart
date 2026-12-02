@@ -23,6 +23,30 @@ void main() {
     expect(find.text('Attention and impulsivity review'), findsOneWidget);
   });
 
+  testWidgets('STN dashboard remains usable at phone, tablet and desktop widths', (
+    tester,
+  ) async {
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    for (final size in const [
+      Size(390, 844),
+      Size(768, 1024),
+      Size(1440, 900),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      await tester.pumpWidget(const STNApp());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Two assessments, one intake'), findsOneWidget);
+      expect(find.text('Whole Person Initial Assessment'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'Layout failed at $size');
+    }
+  });
+
   testWidgets('MDD module opens and displays its questions', (tester) async {
     await tester.pumpWidget(const STNApp());
     await tester.scrollUntilVisible(
