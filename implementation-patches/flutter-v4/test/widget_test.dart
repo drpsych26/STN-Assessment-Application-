@@ -45,7 +45,11 @@ void main() {
       await tester.scrollUntilVisible(
         find.text('Whole Person Initial Assessment'),
         250,
-        scrollable: find.byType(ListView).first,
+        scrollable: find
+            .byWidgetPredicate(
+              (widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
+            )
+            .first,
       );
       await tester.pumpAndSettle();
       expect(find.text('Whole Person Initial Assessment'), findsOneWidget);
