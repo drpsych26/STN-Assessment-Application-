@@ -119,7 +119,7 @@ def create_record(actor: str, org: str, payload: dict[str, Any]) -> dict[str, An
         raise InvalidInput("The indirect-collection record must contain exactly the documented fields.")
     client_id = _text(payload["client_id"], "client_id", 80)
     source_type = payload["source_type"]
-    if source_type not in SOURCE_TYPES:
+    if not isinstance(source_type, str) or source_type not in SOURCE_TYPES:
         raise InvalidInput(f"source_type must be one of: {', '.join(sorted(SOURCE_TYPES))}.")
     source_agency = _text(payload["source_agency"], "source_agency", 200)
     collected = _iso_date(payload["collection_date"], "collection_date")
@@ -185,7 +185,7 @@ def list_records(actor: str, org: str, client_id: str | None = None) -> list[dic
 def record_notice(actor: str, org: str, collection_id: str, action_date: Any, method: Any,
                   evidence_ref: Any = None) -> dict[str, Any]:
     when = _iso_date(action_date, "notice_date")
-    if method not in NOTICE_METHODS:
+    if not isinstance(method, str) or method not in NOTICE_METHODS:
         raise InvalidInput(f"method must be one of: {', '.join(sorted(NOTICE_METHODS))}.")
     evidence = _evidence_ref(evidence_ref)
     action_id = str(uuid.uuid4())
@@ -214,7 +214,7 @@ def record_notice(actor: str, org: str, collection_id: str, action_date: Any, me
 
 def propose_exception(actor: str, org: str, collection_id: str, exception_code: Any,
                       rationale: Any, evidence_ref: Any = None) -> dict[str, Any]:
-    if exception_code not in EXCEPTION_CODES:
+    if not isinstance(exception_code, str) or exception_code not in EXCEPTION_CODES:
         raise InvalidInput(f"exception_code must be one of: {', '.join(sorted(EXCEPTION_CODES))}.")
     reason = _text(rationale, "rationale", 1000)
     evidence = _evidence_ref(evidence_ref)
@@ -249,7 +249,7 @@ def propose_exception(actor: str, org: str, collection_id: str, exception_code: 
 
 def decide_exception(actor: str, org: str, collection_id: str, proposal_id: str,
                      decision: Any, rationale: Any, evidence_ref: Any = None) -> dict[str, Any]:
-    if decision not in {"approved", "rejected"}:
+    if not isinstance(decision, str) or decision not in {"approved", "rejected"}:
         raise InvalidInput("decision must be approved or rejected.")
     reason = _text(rationale, "decision_rationale", 1000)
     evidence = _evidence_ref(evidence_ref)
