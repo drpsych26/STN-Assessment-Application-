@@ -70,11 +70,15 @@ def test_full_lifecycle_is_audited(setup, act, open_review_pool):
     assert client.post(f"/v1/safety-escalations/{eid}/resolve",
                        json={"resolution_code": "safety_plan_agreed", "documentation_ref": aid}).status_code == 409
 
-    assert audit_rows(act, eid) == [
+    events = audit_rows(act, eid)
+    assert events[:2] == [
         ("safety_escalation.open.urgent_assessment", "ok"),
         ("safety_escalation.acknowledge", "ok"),
-        ("safety_escalation.resolve.safety_plan_agreed", "ok"),
     ]
+    assert ("safety_escalation.resolve.safety_plan_agreed", "ok") in events
+    assert ("safety_escalation.read", "denied_or_missing") in events
+    assert ("safety_escalation.acknowledge", "denied_or_missing") in events
+    assert ("safety_escalation.resolve.safety_plan_agreed", "denied_or_missing") in events
 
 
 def test_admin_sees_queue_but_cannot_act(setup, act):
