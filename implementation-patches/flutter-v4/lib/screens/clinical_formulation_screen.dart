@@ -93,7 +93,7 @@ class _ClinicalFormulationScreenState extends State<ClinicalFormulationScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Clinical Formulation Assessment')),
-        body: SafeArea(
+        body: StnPageFrame(
           child: Form(
             key: _formKey,
             child: ListView(
@@ -148,7 +148,6 @@ class _ClinicalFormulationScreenState extends State<ClinicalFormulationScreen> {
               ],
             ),
           ),
-        ),
       );
 
   Widget _importedAssessment(BuildContext context, Map<String, dynamic> source) {
