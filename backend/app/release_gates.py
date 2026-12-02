@@ -278,20 +278,23 @@ def _record_problems(e: Evidence, gate: Gate, repo_root: Path, today: date) -> t
                 if cursor.is_symlink():
                     has_symlink = True
                     break
-            try:
-                resolved_root = repo_root.resolve(strict=True)
-                resolved_target = target.resolve(strict=True)
-            except OSError:
-                resolved_root = repo_root.resolve()
-                resolved_target = None
             if has_symlink:
                 problems.append(f"{label}: artifact paths cannot contain symlinks")
-            elif resolved_target is None or not resolved_target.is_relative_to(resolved_root):
-                problems.append(f"{label}: artifact path resolves outside the repository evidence root")
-            elif not resolved_target.is_file():
+            elif not target.exists():
                 problems.append(f"{label}: artifact {e.artifact} does not exist at this checkout")
-            elif hashlib.sha256(resolved_target.read_bytes()).hexdigest() != e.artifact_sha256:
-                problems.append(f"{label}: artifact {e.artifact} does not match its recorded SHA-256")
+            else:
+                try:
+                    resolved_root = repo_root.resolve(strict=True)
+                    resolved_target = target.resolve(strict=True)
+                except (OSError, RuntimeError):
+                    problems.append(f"{label}: artifact path could not be resolved safely")
+                else:
+                    if not resolved_target.is_relative_to(resolved_root):
+                        problems.append(f"{label}: artifact path resolves outside the repository evidence root")
+                    elif not resolved_target.is_file():
+                        problems.append(f"{label}: artifact {e.artifact} does not exist at this checkout")
+                    elif hashlib.sha256(resolved_target.read_bytes()).hexdigest() != e.artifact_sha256:
+                        problems.append(f"{label}: artifact {e.artifact} does not match its recorded SHA-256")
     if e.kind == "approval" or gate.external_approver:
         a = e.approver or {}
         signature_problem = _verify_approver_signature(e)
