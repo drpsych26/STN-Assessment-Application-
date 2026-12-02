@@ -133,6 +133,23 @@ void main() {
       expect(transport.requests.last.url.path, "/stn/v1/assessments/a-1/return");
     });
 
+    test("creates an encrypted synthetic client record through the authenticated API", () async {
+      final transport = FakeTransport((r) => const ApiResponse(201, '{"id":"client-record-1"}'));
+      final payload = {
+        "record_type": "synthetic_uat_client",
+        "synthetic_case_id": "SYNTH-UAT-001",
+        "data_classification": "synthetic",
+        "purpose": "private_uat",
+      };
+      final result = await clientWith(transport).createClientRecord(payload);
+      expect(result["id"], "client-record-1");
+      final request = transport.requests.single;
+      expect(request.method, "POST");
+      expect(request.url.path, "/stn/v1/clients");
+      expect(request.headers["Authorization"], "Bearer synthetic-token");
+      expect(jsonDecode(request.body!), payload);
+    });
+
     test("creates a clinician assessment draft with client ownership checked by server", () async {
       final transport = FakeTransport((r) => const ApiResponse(201, '{"id":"assessment-1","state":"draft"}'));
       final result = await clientWith(transport).createAssessment(
