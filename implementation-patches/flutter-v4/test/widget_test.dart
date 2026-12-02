@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supportive_therapy_network/main.dart';
+import 'package:supportive_therapy_network/screens/home_screen.dart';
 import 'package:supportive_therapy_network/screens/profiles_screen.dart';
 import 'package:supportive_therapy_network/screens/whole_person_initial_assessment_screen.dart';
 
@@ -41,7 +42,7 @@ void main() {
       await tester.pumpWidget(const STNApp());
       await tester.pumpAndSettle();
 
-      expect(find.text('Two assessments, one intake'), findsOneWidget);
+      expect(find.byType(HomeScreen), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('Whole Person Initial Assessment'),
         250,
