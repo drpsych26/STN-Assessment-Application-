@@ -1,5 +1,7 @@
 import "package:flutter/material.dart";
 
+import "../widgets/stn_page_frame.dart";
+
 import "../storage/secure_hive.dart";
 import "../models/core_intake.dart";
 import "profiles_screen.dart";
@@ -352,7 +354,7 @@ class _WholePersonInitialAssessmentScreenState
           ),
         ],
       ),
-      body: ListView(
+      body: StnPageFrame(child: ListView(
         padding: const EdgeInsets.all(12),
         children: [
           Card(
@@ -519,7 +521,7 @@ class _WholePersonInitialAssessmentScreenState
           ),
           const SizedBox(height: 24),
         ],
-      ),
+      )),
     );
   }
 }
