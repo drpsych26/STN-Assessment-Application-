@@ -73,7 +73,7 @@ class _FakeApi implements ApiTransport {
     switch ("$method $path") {
       case "GET /v1/me/access":
         return ok({"subject": clinician ? "clin-1" : "rev-1", "roles": clinician ? ["clinician"] : ["reviewer"], "organisation": "org-synthetic-1", "mfa": true});
-      case "POST /v1/clients":
+      case "POST /v1/clients/synthetic-uat":
         expect(jsonDecode(body!), {
           "record_type": "synthetic_uat_client",
           "synthetic_case_id": "SYNTH-UAT-001",
@@ -174,7 +174,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text("Server client record ID: synthetic-client-record-1"), findsOneWidget);
-    expect(api.calls, contains("POST /v1/clients"));
+    expect(api.calls, contains("POST /v1/clients/synthetic-uat"));
     expect(find.textContaining("No personal or clinical information was collected."), findsOneWidget);
   });
 
