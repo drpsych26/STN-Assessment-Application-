@@ -1,5 +1,7 @@
 import "package:flutter/material.dart";
 
+import "../../widgets/stn_page_frame.dart";
+
 import "clinician_services.dart";
 import "record_detail_screen.dart";
 import "../clinical_formulation_screen.dart";
@@ -106,7 +108,8 @@ class _ClinicianHomeScreenState extends State<ClinicianHomeScreen> {
           ),
         ],
       ),
-      body: FutureBuilder<Map<String, dynamic>>(
+      body: StnPageFrame(
+        child: FutureBuilder<Map<String, dynamic>>(
         future: _access,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
@@ -212,7 +215,7 @@ class _ClinicianHomeScreenState extends State<ClinicianHomeScreen> {
             ],
           );
         },
-      ),
+      )),
     );
   }
 }
