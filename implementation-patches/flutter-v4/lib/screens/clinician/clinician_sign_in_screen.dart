@@ -46,6 +46,17 @@ class _ClinicianSignInScreenState extends State<ClinicianSignInScreen> {
       body: StnPageFrame(child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 22, 16, 18),
+            child: Center(
+              child: Image.asset(
+                "assets/brand/stn-logo-original.png",
+                height: 64,
+                fit: BoxFit.contain,
+                semanticLabel: "Supportive Therapy Network Ltd — Rehab. Right.",
+              ),
+            ),
+          ),
           const Card(
             child: Padding(
               padding: EdgeInsets.all(16),
