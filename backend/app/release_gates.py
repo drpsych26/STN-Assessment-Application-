@@ -29,14 +29,19 @@ Exit status 0 only when every gate passed; 1 when the release is blocked; 2 on b
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
+import os
 import re
 import sys
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path, PurePosixPath
 from typing import Any, Iterable
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 STN_ORGANISATION = "Supportive Therapy Network Limited"
 DOMAINS = ("technical", "security", "privacy", "clinical", "deployment", "release")
@@ -128,6 +133,8 @@ class Evidence:
     recorded_by: str
     recorded_on: str
     approver: dict[str, str] | None = None
+    signing_key_id: str | None = None
+    signature: str | None = None
 
 
 @dataclass
@@ -165,7 +172,7 @@ def parse_evidence(items: Any) -> list[Evidence]:
     for index, item in enumerate(items):
         if not isinstance(item, dict):
             raise EvidenceError(f"Record {index} is not an object.")
-        unknown = set(item) - set(required) - {"approver"}
+        unknown = set(item) - set(required) - {"approver", "signing_key_id", "signature"}
         if unknown:
             raise EvidenceError(f"Record {index} has unknown fields: {', '.join(sorted(unknown))}.")
         missing = [k for k in required if not isinstance(item.get(k), str) or not item[k].strip()]
@@ -175,7 +182,11 @@ def parse_evidence(items: Any) -> list[Evidence]:
         if approver is not None and (not isinstance(approver, dict)
                                      or not all(isinstance(v, str) for v in approver.values())):
             raise EvidenceError(f"Record {index}: approver must be an object of strings.")
-        records.append(Evidence(**{k: item[k].strip() for k in required}, approver=approver))
+        for optional in ("signing_key_id", "signature"):
+            if item.get(optional) is not None and (not isinstance(item[optional], str) or not item[optional].strip()):
+                raise EvidenceError(f"Record {index}: {optional} must be a non-empty string when supplied.")
+        records.append(Evidence(**{k: item[k].strip() for k in required}, approver=approver,
+                                 signing_key_id=item.get("signing_key_id"), signature=item.get("signature")))
     return records
 
 
@@ -184,6 +195,51 @@ def load_evidence(path: Path) -> list[Evidence]:
         return parse_evidence(json.loads(path.read_text(encoding="utf-8")))
     except json.JSONDecodeError as exc:
         raise EvidenceError(f"{path} is not valid JSON: {exc}") from exc
+
+
+def _approval_payload(e: Evidence) -> bytes:
+    """Canonical bytes signed by an authorised approver; includes the exact release and artifact."""
+    value = {
+        "gate_id": e.gate_id, "kind": e.kind, "commit": e.commit, "artifact": e.artifact,
+        "artifact_sha256": e.artifact_sha256, "outcome": e.outcome, "recorded_by": e.recorded_by,
+        "recorded_on": e.recorded_on, "approver": e.approver, "signing_key_id": e.signing_key_id,
+    }
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def _trusted_approver_keys() -> dict[str, Any]:
+    """Load trust anchors from protected runtime configuration, never from the candidate repository."""
+    raw = os.getenv("STN_APPROVER_TRUSTED_KEYS_JSON", "").strip()
+    if not raw:
+        return {}
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError:
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def _verify_approver_signature(e: Evidence) -> str | None:
+    if not e.signing_key_id or not e.signature:
+        return "approval requires signing_key_id and an Ed25519 signature"
+    trusted = _trusted_approver_keys()
+    key_record = trusted.get(e.signing_key_id)
+    if not isinstance(key_record, dict):
+        return "approver signing key is not present in protected STN_APPROVER_TRUSTED_KEYS_JSON"
+    approver = e.approver or {}
+    for field in ("name", "role", "organisation"):
+        if key_record.get(field) != approver.get(field):
+            return f"approver.{field} does not match the trusted signing-key identity"
+    if approver.get("role") in CLINICAL_ROLES and key_record.get("registration_id") != approver.get("registration_id"):
+        return "clinical registration identifier does not match the trusted signing-key identity"
+    try:
+        public_bytes = base64.b64decode(key_record.get("public_key", ""), validate=True)
+        signature_bytes = base64.b64decode(e.signature, validate=True)
+        public_key = Ed25519PublicKey.from_public_bytes(public_bytes)
+        public_key.verify(signature_bytes, _approval_payload(e))
+    except (ValueError, TypeError, InvalidSignature):
+        return "approver signature is invalid"
+    return None
 
 
 def _record_problems(e: Evidence, gate: Gate, repo_root: Path, today: date) -> tuple[list[str], list[str]]:
@@ -206,7 +262,7 @@ def _record_problems(e: Evidence, gate: Gate, repo_root: Path, today: date) -> t
     if not _SHA256.match(e.artifact_sha256):
         problems.append(f"{label}: artifact_sha256 must be 64 lowercase hex characters")
     elif e.artifact.startswith("https://"):
-        notes.append(f"{label}: external artifact {e.artifact} - digest recorded, not verified by the engine")
+        problems.append(f"{label}: external artifact URLs are not accepted; the engine cannot fetch and verify their contents")
     elif e.artifact.startswith(("http://", "file:")) or "://" in e.artifact:
         problems.append(f"{label}: artifact must be a repository path or an https URL")
     else:
@@ -221,6 +277,9 @@ def _record_problems(e: Evidence, gate: Gate, repo_root: Path, today: date) -> t
                 problems.append(f"{label}: artifact {e.artifact} does not match its recorded SHA-256")
     if e.kind == "approval" or gate.external_approver:
         a = e.approver or {}
+        signature_problem = _verify_approver_signature(e)
+        if signature_problem:
+            problems.append(f"{label}: {signature_problem}")
         for key in ("name", "role", "organisation"):
             if not a.get(key, "").strip():
                 problems.append(f"{label}: approver.{key} is required")
