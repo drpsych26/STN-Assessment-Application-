@@ -69,7 +69,7 @@ Do not publish or sublicense the logo or other STN-owned materials under an open
 
 ## Flutter application presentation tokens — v2.6 reference
 
-The following values are transcribed from the supplied `stn-whole-person-assessment-v2.6.html` stylesheet. They are the implementation reference for the Flutter application; they do not authorise changes to clinical content or workflow.
+The colour, surface and display-font tokens below are taken from the current STN website shared stylesheet, `drpsych26/STN-Website/assets/css/site.css`. The v2.6 assessment prototype remains the source for assessment workflow and content. Flutter font sizes and spacing below are implementation translations for phone/tablet/desktop use, not a claim that the website CSS uses identical pixel sizes.
 
 | Token | Approved value | Use |
 |---|---:|---|
@@ -78,9 +78,9 @@ The following values are transcribed from the supplied `stn-whole-person-assessm
 | Canvas | `#08070A` | App background |
 | Panel | `#121016` | Main cards and surfaces |
 | Raised panel | `#17141C` | Inputs and selected option surfaces |
-| Primary text | `#F3F1F6` | Headings and question text |
-| Secondary text | `#A7A2B3` | Supporting copy |
-| Faint text | `#716C7C` | Metadata and secondary labels |
+| Primary text | `#F7F4FA` | Headings and question text |
+| Secondary text | `#C8BFD0` | Supporting copy |
+| Faint text | `#9A91A3` | Metadata and secondary labels (reduced contrast intentionally reserved for nonessential metadata) |
 | Divider | `rgba(255,255,255,0.10)` | Borders and separators |
 | Alert red | `#FF4D5E` | Safety alert state, never colour-only |
 | Caution amber | `#F5B942` | Caution / incomplete information |
