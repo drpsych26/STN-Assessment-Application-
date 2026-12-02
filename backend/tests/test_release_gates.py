@@ -199,6 +199,20 @@ def test_external_artifact_url_is_rejected(repo):
 
 
 
+
+def test_symlink_artifact_is_rejected(repo):
+    records = full_evidence(repo)
+    evidence = next(r for r in records if r["gate_id"] == "G08")
+    outside = repo.parent / "outside-pen-test-report.pdf"
+    outside.write_bytes(b"synthetic external report")
+    link = repo / "evidence" / "linked-report.pdf"
+    link.symlink_to(outside)
+    evidence["artifact"] = "evidence/linked-report.pdf"
+    evidence["artifact_sha256"] = hashlib.sha256(outside.read_bytes()).hexdigest()
+    g = status(decide(repo, records), "G08")
+    assert g.status == rg.BLOCKED and any("symlinks" in x for x in g.reasons)
+
+
 def test_approvals_require_a_trusted_cryptographic_signature(repo, monkeypatch):
     records = full_evidence(repo)
     approval = next(r for r in records if r["gate_id"] == "G12")
