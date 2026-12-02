@@ -39,6 +39,7 @@ class _Oidc implements OidcAdapter {
 class _FakeApi implements ApiTransport {
   String state = "submitted";
   bool acknowledged = false;
+  bool clinician = false;
   final calls = <String>[];
 
   Map<String, dynamic> get _flag => {
@@ -71,7 +72,15 @@ class _FakeApi implements ApiTransport {
     ApiResponse ok(Object value) => ApiResponse(200, jsonEncode(value));
     switch ("$method $path") {
       case "GET /v1/me/access":
-        return ok({"subject": "rev-1", "roles": ["reviewer"], "organisation": "org-synthetic-1", "mfa": true});
+        return ok({"subject": "clin-1", "roles": clinician ? ["clinician"] : ["reviewer"], "organisation": "org-synthetic-1", "mfa": true});
+      case "POST /v1/clients":
+        expect(jsonDecode(body!), {
+          "record_type": "synthetic_uat_client",
+          "synthetic_case_id": "SYNTH-UAT-001",
+          "data_classification": "synthetic",
+          "purpose": "private_uat",
+        });
+        return ok({"id": "synthetic-client-record-1"});
       case "GET /v1/review-queue":
         return ok([
           if (state == "submitted" || state == "in_review")
@@ -145,6 +154,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey("clinician-sign-in-not-configured")), findsOneWidget);
     expect(find.byKey(const ValueKey("clinician-sign-in-button")), findsNothing);
+  });
+
+  testWidgets("clinician can create a synthetic-only client record", (tester) async {
+    final api = _FakeApi()..clinician = true;
+    await _pumpHome(tester, HomeScreen(apiConfig: ready, clinicianServices: (c) => _services(c, api)));
+    await tester.tap(find.byKey(const ValueKey("clinician-sign-in-entry")));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey("clinician-sign-in-button")));
+    await tester.pumpAndSettle();
+
+    final caseId = find.byWidgetPredicate(
+      (widget) => widget is TextField &&
+          widget.decoration?.labelText == "Synthetic case ID",
+    );
+    await tester.ensureVisible(caseId);
+    await tester.enterText(caseId, "SYNTH-UAT-001");
+    await tester.tap(find.byKey(const ValueKey("create-synthetic-client-record")));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Server client record ID: synthetic-client-record-1"), findsOneWidget);
+    expect(api.calls, contains("POST /v1/clients"));
+    expect(find.textContaining("No personal or clinical information was collected."), findsOneWidget);
   });
 
   testWidgets("signed-in reviewer acknowledges the flag, starts review and signs off", (tester) async {
