@@ -44,7 +44,7 @@ async def open_escalation(request: Request, identity: dict = Depends(clinical)) 
 @router.get("")
 def unresolved_queue(identity: dict = Depends(queue_viewer)) -> list[dict]:
     """Open and acknowledged escalations: overdue first, then highest tier, then oldest. Codes and ids only."""
-    return _call(svc.unresolved, identity["sub"], identity["org"])
+    return _call(svc.unresolved, identity["sub"], identity["org"], identity.get("roles", ()))
 
 
 @router.get("/{escalation_id}")
