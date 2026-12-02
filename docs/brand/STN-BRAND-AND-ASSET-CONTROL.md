@@ -69,7 +69,7 @@ Do not publish or sublicense the logo or other STN-owned materials under an open
 
 ## Flutter application presentation tokens — v2.6 reference
 
-The colour, surface and display-font tokens below are taken from the current STN website shared stylesheet, `drpsych26/STN-Website/assets/css/site.css`. The v2.6 assessment prototype remains the source for assessment workflow and content. Flutter font sizes and spacing below are implementation translations for phone/tablet/desktop use, not a claim that the website CSS uses identical pixel sizes.
+The colour, surface, body/display font families, navigation treatment and hero illumination are taken from the current STN website shared stylesheet, `drpsych26/STN-Website/assets/css/site.css`. The v2.6 assessment prototype remains the source for assessment workflow and content. Flutter font sizes and spacing below are implementation translations for phone/tablet/desktop use, not a claim that the website CSS uses identical pixel sizes.
 
 | Token | Approved value | Use |
 |---|---:|---|
@@ -107,7 +107,7 @@ The approved prototype uses a near-black canvas with a subtle radial plum illumi
 
 ### Flutter implementation record
 
-The Flutter theme and home-screen layout now implement the palette, typography hierarchy, card treatment, radial canvas illumination, responsive 720–760px content column, original logo in the app header and hero, pathway labels, and consistent assessment entry cards. The canonical logo is registered as a Flutter asset in the maintained v4 patch `implementation-patches/flutter-v4/pubspec.yaml`.
+The Flutter theme and dashboard now implement the website palette, typography hierarchy, card treatment, radial canvas illumination, responsive 760px content column, original logo in the app header and hero, pathway labels and consistent assessment entry cards. A shared responsive page frame is applied to the initial assessment, screening, profiles, results, report detail, clinician sign-in, clinician workspace and Stage 2 formulation screens. The original logo and bundled Manrope / Source Serif 4 font assets are copied and registered by the maintained `apply_assets.py` build step; clinician screens receive the shared frame through `apply_clinician_api.py`.
 
 **Font asset implementation:** Manrope and Source Serif 4 font binaries and their SIL Open Font License notices are already maintained under `implementation-patches/flutter-v4/assets/fonts/`. The existing `apply_assets.py` workflow copies these fonts and the canonical logo into the restored Flutter source and registers them in `pubspec.yaml`. The UI PR relies on that existing workflow; do not create a second standalone pubspec manifest. Confirm the font-copy and registration steps in the candidate CI run before visual sign-off.
 
