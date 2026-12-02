@@ -15,6 +15,19 @@ Code: `backend/app/identity_events.py`, `client_accounts.py`, `clinician_registr
 
 Roles come only from the verified token (`STN_OIDC_ROLE_MAP`). Nothing a browser or app sends can grant a role.
 
+## 1A. Canonical Entra principal keying (IDP-001)
+
+The API supports two explicit subject-key modes:
+
+- `STN_OIDC_SUBJECT_MODE=sub` (default): retain the provider's verified `sub` claim as the application subject.
+- `STN_OIDC_SUBJECT_MODE=tid_oid`: require valid GUID `tid` and `oid` claims, require `tid` to appear in `STN_OIDC_ALLOWED_TENANT_IDS`, and use the stable application subject `entra:<tid>:<oid>`. Missing tenant allowlist fails closed (503); an untrusted tenant is refused (403); malformed GUID claims are refused (401).
+
+In `tid_oid` mode, the API records the pairwise provider `sub` separately in `identity_principals`. If that provider subject changes across app registrations, the canonical STN principal remains unchanged and the change is written to an append-only `identity_principal_events` record and the audit chain. Signed verification events are mapped to the same canonical principal when they carry valid `tid` and `oid` claims.
+
+There is deliberately **no email-based matching and no automatic relinking** of existing accounts. Do not enable `tid_oid` against an existing identity population until an authorised administrator has completed a separately approved account-relink procedure and tested the migration in UAT. No live Entra External ID tenant has been tested by this code change.
+
+MFA is already evaluated from verified `amr`, `acr` and `acrs` claims on every protected request; a database `mfa_enrolled` flag is not used as the request-time authority. The live Entra Conditional Access policy and claim delivery still require UAT.
+
 ## 2. Identity-provider verification events (D-07)
 
 `POST /v1/identity/events` with body `{"event": "<JWT>"}`. Authenticated only by the signature. Accepted only if every check passes:
@@ -57,6 +70,7 @@ any state except deactivated --deactivate (admin)--> deactivated (final)
 | Item | What to configure | Setting |
 |---|---|---|
 | API app registration | Expose an API; access tokens v2 | `STN_OIDC_AUDIENCE`, `STN_OIDC_ISSUER`, `STN_OIDC_JWKS_URL` |
+| Canonical principal | For Entra External ID, enable only after tenant allowlist and account-relink UAT are complete | `STN_OIDC_SUBJECT_MODE=tid_oid`, `STN_OIDC_ALLOWED_TENANT_IDS` |
 | App roles | `STN.Clinician`, `STN.Reviewer`, `STN.Admin`, `STN.Client`; assign staff and client users | `STN_OIDC_ROLE_MAP=STN.Clinician=clinician,STN.Reviewer=reviewer,STN.Admin=admin,STN.Client=client` |
 | Organisation claim | Custom claim (directory extension or claims-mapping policy) carrying the STN organisation id, or `tid` for one org per tenant | `STN_OIDC_ORG_CLAIM` |
 | MFA | Conditional Access requiring MFA for both audiences, with an authentication context | `STN_MFA_ACRS_VALUES` (or `amr` `mfa`) |
