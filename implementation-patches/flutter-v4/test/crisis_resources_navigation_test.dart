@@ -8,7 +8,11 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Crisis and urgent support'),
       250,
-      scrollable: find.byType(ListView).first,
+      scrollable: find
+            .byWidgetPredicate(
+              (widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
+            )
+            .first,
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Crisis and urgent support'));
