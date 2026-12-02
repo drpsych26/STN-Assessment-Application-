@@ -68,6 +68,7 @@ jobs:
           cp "$patch_root/lib/logic/scoring_engine.dart" lib/logic/scoring_engine.dart
           cp "$patch_root/lib/logic/report_builder.dart" lib/logic/report_builder.dart
           cp "$patch_root/lib/storage/secure_hive.dart" lib/storage/secure_hive.dart
+          mkdir -p lib/widgets
           cp "$patch_root/lib/widgets/stn_page_frame.dart" lib/widgets/stn_page_frame.dart
           cp "$patch_root/lib/screens/home_screen.dart" lib/screens/home_screen.dart
           cp "$patch_root/lib/screens/whole_person_initial_assessment_screen.dart" lib/screens/whole_person_initial_assessment_screen.dart
