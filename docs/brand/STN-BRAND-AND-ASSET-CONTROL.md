@@ -109,7 +109,7 @@ The approved prototype uses a near-black canvas with a subtle radial plum illumi
 
 The Flutter theme and home-screen layout now implement the palette, typography hierarchy, card treatment, radial canvas illumination, responsive 720–760px content column, original logo in the app header and hero, pathway labels, and consistent assessment entry cards. The canonical logo is registered as a Flutter asset in the maintained v4 patch `implementation-patches/flutter-v4/pubspec.yaml`.
 
-**Font asset qualification:** the supplied Flutter v4 source archive contains no Manrope or Source Serif 4 font binaries. The theme declares those family names to match the approved prototype, but exact glyph rendering is not guaranteed on devices until licensed font files and their SIL Open Font License notices are bundled and registered. Do not sign off exact typography fidelity on the basis of the family-name declarations alone.
+**Font asset implementation:** Manrope and Source Serif 4 font binaries and their SIL Open Font License notices are already maintained under `implementation-patches/flutter-v4/assets/fonts/`. The existing `apply_assets.py` workflow copies these fonts and the canonical logo into the restored Flutter source and registers them in `pubspec.yaml`. The UI PR relies on that existing workflow; do not create a second standalone pubspec manifest. Confirm the font-copy and registration steps in the candidate CI run before visual sign-off.
 
 ### Remaining visual acceptance evidence
 
