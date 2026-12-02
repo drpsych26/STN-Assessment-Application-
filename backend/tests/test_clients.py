@@ -59,6 +59,45 @@ def test_create_read_update_roundtrip(db_path, as_user):
     assert client.get(f"/v1/clients/{record_id}").json()["payload"] == {"note": "changed"}
 
 
+def test_synthetic_uat_route_accepts_only_synthetic_payload(db_path, as_user, monkeypatch):
+    monkeypatch.delenv("STN_ENVIRONMENT", raising=False)
+    payload = {
+        "record_type": "synthetic_uat_client",
+        "synthetic_case_id": "SYNTH-UAT-001",
+        "data_classification": "synthetic",
+        "purpose": "private_uat",
+    }
+    response = client.post("/v1/clients/synthetic-uat", json=payload)
+    assert response.status_code == 201
+    record_id = response.json()["id"]
+    assert store.read_record(OWNER, "org-synthetic-1", record_id) == payload
+
+
+def test_synthetic_uat_route_is_disabled_in_production(db_path, as_user, monkeypatch):
+    monkeypatch.setenv("STN_ENVIRONMENT", "production")
+    response = client.post("/v1/clients/synthetic-uat", json={
+        "record_type": "synthetic_uat_client",
+        "synthetic_case_id": "SYNTH-UAT-001",
+        "data_classification": "synthetic",
+        "purpose": "private_uat",
+    })
+    assert response.status_code == 404
+
+
+def test_synthetic_uat_route_rejects_real_or_malformed_identifiers(db_path, as_user, monkeypatch):
+    monkeypatch.delenv("STN_ENVIRONMENT", raising=False)
+    payload = {
+        "record_type": "synthetic_uat_client",
+        "synthetic_case_id": "CLIENT-123",
+        "data_classification": "synthetic",
+        "purpose": "private_uat",
+    }
+    assert client.post("/v1/clients/synthetic-uat", json=payload).status_code == 422
+    payload["synthetic_case_id"] = "SYNTH-UAT-001"
+    payload["unexpected"] = "real client details"
+    assert client.post("/v1/clients/synthetic-uat", json=payload).status_code == 422
+
+
 def test_plaintext_never_reaches_disk(db_path, as_user):
     client.post("/v1/clients", json={"note": MARKER})
     raw = db_path.read_bytes()
