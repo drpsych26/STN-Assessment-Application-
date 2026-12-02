@@ -61,6 +61,7 @@ def test_create_read_update_roundtrip(db_path, as_user):
 
 def test_synthetic_uat_route_accepts_only_synthetic_payload(db_path, as_user, monkeypatch):
     monkeypatch.delenv("STN_ENVIRONMENT", raising=False)
+    monkeypatch.setenv("STN_SYNTHETIC_UAT_ENABLED", "true")
     payload = {
         "record_type": "synthetic_uat_client",
         "synthetic_case_id": "SYNTH-UAT-001",
@@ -75,6 +76,7 @@ def test_synthetic_uat_route_accepts_only_synthetic_payload(db_path, as_user, mo
 
 def test_synthetic_uat_route_is_disabled_in_production(db_path, as_user, monkeypatch):
     monkeypatch.setenv("STN_ENVIRONMENT", "production")
+    monkeypatch.setenv("STN_SYNTHETIC_UAT_ENABLED", "true")
     response = client.post("/v1/clients/synthetic-uat", json={
         "record_type": "synthetic_uat_client",
         "synthetic_case_id": "SYNTH-UAT-001",
@@ -86,6 +88,7 @@ def test_synthetic_uat_route_is_disabled_in_production(db_path, as_user, monkeyp
 
 def test_synthetic_uat_route_rejects_real_or_malformed_identifiers(db_path, as_user, monkeypatch):
     monkeypatch.delenv("STN_ENVIRONMENT", raising=False)
+    monkeypatch.setenv("STN_SYNTHETIC_UAT_ENABLED", "true")
     payload = {
         "record_type": "synthetic_uat_client",
         "synthetic_case_id": "CLIENT-123",
