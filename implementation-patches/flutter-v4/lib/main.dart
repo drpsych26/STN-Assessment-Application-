@@ -18,7 +18,7 @@ Future<void> main() async {
   runApp(STNApp(startupError: startupError));
 }
 
-// Visual tokens follow the approved STN v2.6 assessment prototype.
+// Visual tokens match the current public STN website stylesheet (assets/css/site.css).
 // Keep the original logo artwork untouched; colour tokens apply to UI only.
 ThemeData _stnTheme() {
   const purple = Color(0xFFAF2CFF);
