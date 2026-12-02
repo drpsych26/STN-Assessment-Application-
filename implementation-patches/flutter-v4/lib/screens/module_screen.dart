@@ -1,5 +1,7 @@
 import "package:flutter/material.dart";
 
+import "../widgets/stn_page_frame.dart";
+
 import "../models/assessment_models.dart";
 import "../modules/mdd_module.dart";
 import "../modules/gad_module.dart";
@@ -54,7 +56,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
-      body: ListView(
+      body: StnPageFrame(child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           const Text(
@@ -96,7 +98,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 

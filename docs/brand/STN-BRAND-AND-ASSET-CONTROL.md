@@ -65,3 +65,54 @@ A release candidate is not an exact visual match until all of these are evidence
 This brand specification records the intended identity; it does not establish who legally owns the logo, whether a trademark is registered, or whether any contributor has assigned rights to STN. Those matters remain governed by `docs/legal/IP-AND-LICENSING-REGISTER.md` and signed evidence held in restricted company records.
 
 Do not publish or sublicense the logo or other STN-owned materials under an open-source licence unless STN has separately approved that grant in writing. Third-party fonts, icons, imagery and software retain their own licence terms.
+
+
+## Flutter application presentation tokens — v2.6 reference
+
+The colour, surface, body/display font families, navigation treatment and hero illumination are taken from the current STN website shared stylesheet, `drpsych26/STN-Website/assets/css/site.css`. The v2.6 assessment prototype remains the source for assessment workflow and content. Flutter font sizes and spacing below are implementation translations for phone/tablet/desktop use, not a claim that the website CSS uses identical pixel sizes.
+
+| Token | Approved value | Use |
+|---|---:|---|
+| Brand purple | `#AF2CFF` | Primary action, active focus, restrained accent |
+| Purple dim | `#7C1FC9` | Secondary accent / progress gradient |
+| Canvas | `#08070A` | App background |
+| Panel | `#14121B` | Main cards and surfaces |
+| Raised panel | `#1B1723` | Inputs and selected option surfaces |
+| Primary text | `#F7F4FA` | Headings and question text |
+| Secondary text | `#C8BFD0` | Supporting copy |
+| Faint text | `#9A91A3` | Metadata and secondary labels (reduced contrast intentionally reserved for nonessential metadata) |
+| Divider | `#332A3C` | Borders and separators |
+| Alert red | `#FF4D5E` | Safety alert state, never colour-only |
+| Caution amber | `#F5B942` | Caution / incomplete information |
+| Positive green | `#3ED598` | Positive state, never colour-only |
+| Card radius | `18px` | Website-aligned cards and major panels |
+| Input radius | `10px` | Form fields |
+| Primary button | Pill / stadium | Website-aligned primary and secondary actions |
+
+### Typography and sizing
+
+- Body/UI family: **Manrope**, with a system sans-serif fallback.
+- Display/section heading family: **Source Serif 4**, with a serif fallback.
+- Hero heading: 32px, 600 weight, 1.18 line height.
+- Section heading: 23px, 600 weight.
+- Body lead: 15px; question text: 15.5px.
+- Option labels and action text: 14.5px.
+- Metadata: 11–13px.
+- Use 26px × 24px card padding on desktop; 20px × 17px on narrow mobile layouts.
+- Use 18px vertical question spacing, 11–14px option padding and 8px option gaps.
+- Keep the main assessment column at approximately 720px maximum width; use 14px horizontal gutters on narrow phones and 20px on wider viewports.
+- Preserve a 40px header logo and a larger centred hero logo (110px in the HTML prototype; Flutter scales it down modestly where screen height requires).
+
+### Lighting, surfaces and motion
+
+The approved website uses a near-black canvas with a radial plum illumination from the upper-right / upper-centre hero region. Cards remain flat, dark panels with a fine low-contrast border; avoid heavy shadows, bright gradients, glass effects or glow over the logo. Purple glow may be used only as a subtle UI selection/focus treatment. Respect reduced-motion preferences and provide a visible keyboard-focus outline.
+
+### Flutter implementation record
+
+The Flutter theme and dashboard now implement the website palette, typography hierarchy, card treatment, radial canvas illumination, responsive 760px content column, original logo in the app header and hero, pathway labels and consistent assessment entry cards. A shared responsive page frame is applied to the initial assessment, screening, profiles, results, report detail, clinician sign-in, clinician workspace and Stage 2 formulation screens. The original logo and bundled Manrope / Source Serif 4 font assets are copied and registered by the maintained `apply_assets.py` build step; clinician screens receive the shared frame through `apply_clinician_api.py`.
+
+**Font asset implementation:** Manrope and Source Serif 4 font binaries and their SIL Open Font License notices are already maintained under `implementation-patches/flutter-v4/assets/fonts/`. The existing `apply_assets.py` workflow copies these fonts and the canonical logo into the restored Flutter source and registers them in `pubspec.yaml`. The UI PR relies on that existing workflow; do not create a second standalone pubspec manifest. Confirm the font-copy and registration steps in the candidate CI run before visual sign-off.
+
+### Remaining visual acceptance evidence
+
+Before visual sign-off, generate and review screenshots from the actual Flutter release candidate at documented phone, tablet and desktop sizes. Compare the login/dashboard, initial assessment, safety, screening, integrated results, clinician review, care plan and report screens against the approved v2.6 source. Verify that the canonical logo appears in header, hero, clinician entry and report surfaces; check clipping, text scaling, keyboard focus, contrast and dark/light ambient settings. Record accepted differences. No visual change may silently alter question text, response order, routing, safety behaviour, scoring or diagnostic decision logic.

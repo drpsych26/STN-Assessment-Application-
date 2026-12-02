@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supportive_therapy_network/main.dart';
+import 'package:supportive_therapy_network/screens/home_screen.dart';
 import 'package:supportive_therapy_network/screens/profiles_screen.dart';
 import 'package:supportive_therapy_network/screens/whole_person_initial_assessment_screen.dart';
 
@@ -16,11 +17,41 @@ void main() {
     });
     await tester.pumpWidget(const STNApp());
     await tester.pumpAndSettle();
-    expect(find.text('Supportive Therapy Network'), findsOneWidget);
+    expect(find.text('Whole Person Assessment'), findsOneWidget);
     expect(find.text('Depression symptom review'), findsOneWidget);
     expect(find.text('Anxiety symptom review'), findsOneWidget);
     expect(find.text('Trauma symptom review'), findsOneWidget);
     expect(find.text('Attention and impulsivity review'), findsOneWidget);
+  });
+
+  testWidgets('STN dashboard remains usable at phone, tablet and desktop widths', (
+    tester,
+  ) async {
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    for (final size in const [
+      Size(390, 844),
+      Size(768, 1024),
+      Size(1440, 900),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      await tester.pumpWidget(const STNApp());
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HomeScreen), findsOneWidget);
+      for (var attempt = 0;
+          attempt < 10 && find.text('Whole Person Initial Assessment').evaluate().isEmpty;
+          attempt++) {
+        await tester.drag(find.byType(ListView).first, const Offset(0, -500));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Whole Person Initial Assessment'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'Layout failed at $size');
+    }
   });
 
   testWidgets('MDD module opens and displays its questions', (tester) async {

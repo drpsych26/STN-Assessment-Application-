@@ -1,4 +1,6 @@
 import "package:flutter/material.dart";
+
+import "../widgets/stn_page_frame.dart";
 import "package:share_plus/share_plus.dart";
 
 import "../models/assessment_models.dart";
@@ -52,10 +54,21 @@ class ResultDetailScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
+      body: StnPageFrame(
         child: ListView(
+          padding: const EdgeInsets.all(16),
           children: [
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 18),
+                child: Image.asset(
+                  "assets/brand/stn-logo-original.png",
+                  height: 64,
+                  fit: BoxFit.contain,
+                  semanticLabel: "Supportive Therapy Network Ltd — Rehab. Right.",
+                ),
+              ),
+            ),
             if (profileError != null)
               Text(
                 "Profile data could not be loaded; report uses blank profile fields. $profileError",

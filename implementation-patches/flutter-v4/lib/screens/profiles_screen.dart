@@ -1,4 +1,6 @@
 import "package:flutter/material.dart";
+
+import "../widgets/stn_page_frame.dart";
 import "package:uuid/uuid.dart";
 
 import "../models/profile_models.dart";
@@ -158,7 +160,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
           ),
         ],
       ),
-      body: ListView(
+      body: StnPageFrame(child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           const Card(
@@ -215,7 +217,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
             child: Text(_saving ? "Saving…" : "Save Synthetic Profiles"),
           ),
         ],
-      ),
+      )),
     );
   }
 }

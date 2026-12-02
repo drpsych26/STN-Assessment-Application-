@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../widgets/stn_page_frame.dart';
+
 typedef SaveFormulationDraft = Future<void> Function(Map<String, dynamic> payload);
 
 /// Stage-two clinician-led formulation capture. This screen does not score
@@ -93,7 +95,7 @@ class _ClinicalFormulationScreenState extends State<ClinicalFormulationScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Clinical Formulation Assessment')),
-        body: SafeArea(
+        body: StnPageFrame(
           child: Form(
             key: _formKey,
             child: ListView(

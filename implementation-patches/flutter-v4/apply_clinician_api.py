@@ -43,6 +43,12 @@ def copy_tree(src: Path, dst: Path) -> list[str]:
 def copy_common(project: Path) -> None:
     copy_tree(PATCH / "lib/api", project / "lib/api")
     copy_tree(PATCH / "lib/screens/clinician", project / "lib/screens/clinician")
+    # Copy the shared responsive frame used by clinician and formulation screens.
+    frame = PATCH / "lib/widgets/stn_page_frame.dart"
+    if frame.exists():
+        copy_to = project / "lib/widgets"
+        copy_to.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(frame, copy_to / frame.name)
     # Copy the two root-level screens imported by the clinician workspace.
     for name in ("clinician_home_screen.dart", "clinical_formulation_screen.dart"):
         source = PATCH / "lib/screens" / name
