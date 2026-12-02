@@ -43,16 +43,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(HomeScreen), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text('Whole Person Initial Assessment'),
-        250,
-        scrollable: find
-            .byWidgetPredicate(
-              (widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
-            )
-            .first,
-      );
-      await tester.pumpAndSettle();
+      for (var attempt = 0;
+          attempt < 10 && find.text('Whole Person Initial Assessment').evaluate().isEmpty;
+          attempt++) {
+        await tester.drag(find.byType(ListView).first, const Offset(0, -500));
+        await tester.pumpAndSettle();
+      }
       expect(find.text('Whole Person Initial Assessment'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'Layout failed at $size');
     }
