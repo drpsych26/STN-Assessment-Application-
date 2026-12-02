@@ -110,7 +110,7 @@ def test_complete_valid_evidence_allows_release(repo):
     d = decide(repo, full_evidence(repo))
     assert d.allowed, rg.render_text(d)
     assert set(d.domain_readiness().values()) == {"READY"}
-    assert status(d, "G12").notes == []
+    assert any("checked on the public register" in n for n in status(d, "G12").notes)
 
 
 def test_technical_readiness_does_not_imply_clinical(repo):
