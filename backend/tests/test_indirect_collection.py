@@ -114,7 +114,7 @@ def test_exception_requires_different_second_person_and_never_auto_approves(back
     created = _create(act, cid)
     act(ADMIN, "admin")
     proposed = client.post(f"/v1/admin/rule3a/collections/{created['id']}/exception-proposals",
-                           json={"exception_code": "not_reasonably_practicable",
+                           json={"exception_code": "previously_made_aware",
                                  "rationale": "Synthetic rationale; privacy/legal review required.",
                                  "evidence_ref": "review-evidence-001"})
     assert proposed.status_code == 201, proposed.text
@@ -140,7 +140,7 @@ def test_rejected_exception_leaves_notice_required_and_org_scoped(backend, act):
     created = _create(act, cid)
     act(ADMIN, "admin")
     proposal = client.post(f"/v1/admin/rule3a/collections/{created['id']}/exception-proposals",
-                           json={"exception_code": "not_reasonably_practicable",
+                           json={"exception_code": "previously_made_aware",
                                  "rationale": "Synthetic proposed ground"})
     proposal_id = proposal.json()["actions"][-1]["id"]
     act(ADMIN2, "admin")
