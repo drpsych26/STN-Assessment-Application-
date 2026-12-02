@@ -148,6 +148,7 @@ class _ClinicalFormulationScreenState extends State<ClinicalFormulationScreen> {
               ],
             ),
           ),
+        ),
       );
 
   Widget _importedAssessment(BuildContext context, Map<String, dynamic> source) {
