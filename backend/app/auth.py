@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import uuid
 from functools import lru_cache
 from typing import Any
 
@@ -13,6 +14,46 @@ from jwt import PyJWKClient
 from . import ratelimit
 
 _bearer = HTTPBearer(auto_error=False)
+
+
+class SubjectMappingError(ValueError):
+    """The verified token cannot be mapped to a configured application principal."""
+
+
+def application_subject(claims: dict[str, Any]) -> tuple[str, dict[str, str] | None]:
+    """Return the database principal and Entra identifiers; default OIDC mode remains sub."""
+    token_sub = claims.get("sub")
+    if not isinstance(token_sub, str) or not token_sub.strip():
+        raise SubjectMappingError("Access token has no valid subject.")
+    mode = os.getenv("STN_OIDC_SUBJECT_MODE", "sub").strip().lower() or "sub"
+    if mode == "sub":
+        return token_sub, None
+    if mode != "tid_oid":
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                            detail="Identity subject mode is not configured correctly.")
+    raw_allowed = os.getenv("STN_OIDC_ALLOWED_TENANT_IDS", "")
+    allowed: set[str] = set()
+    for value in raw_allowed.split(","):
+        value = value.strip()
+        if not value:
+            continue
+        try:
+            allowed.add(str(uuid.UUID(value)))
+        except (ValueError, AttributeError):
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                                detail="The allowed Entra tenant list is invalid.")
+    if not allowed:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                            detail="No Entra tenant is trusted; identity access is disabled.")
+    try:
+        tenant_id = str(uuid.UUID(str(claims.get("tid", ""))))
+        object_id = str(uuid.UUID(str(claims.get("oid", ""))))
+    except (ValueError, AttributeError):
+        raise SubjectMappingError("Access token is missing valid tenant and object identifiers.")
+    if tenant_id not in allowed:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail="This Entra tenant is not authorised for STN.")
+    return f"entra:{tenant_id}:{object_id}", {"tenant_id": tenant_id, "object_id": object_id}
 
 
 @lru_cache(maxsize=4)
@@ -67,18 +108,38 @@ def require_identity(
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
 
-    subject = claims.get("sub")
-    if not isinstance(subject, str) or not subject.strip():
+    token_sub = claims.get("sub")
+    if not isinstance(token_sub, str) or not token_sub.strip():
         ratelimit.record_auth_failure(request)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Access token has no valid subject.",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    try:
+        subject, entra_ids = application_subject(claims)
+    except SubjectMappingError as exc:
+        ratelimit.record_auth_failure(request)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc),
+                            headers={"WWW-Authenticate": "Bearer"}) from exc
     from .rbac import mfa_from_claims, org_from_claims, roles_from_claims
+
+    if entra_ids is not None:
+        from . import identity_principals
+        try:
+            identity_principals.record(
+                subject, entra_ids["tenant_id"], entra_ids["object_id"], issuer, token_sub
+            )
+        except Exception as exc:
+            from .db import StoreNotConfigured
+            if isinstance(exc, StoreNotConfigured):
+                raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                                    detail="Identity principal storage is not available.") from exc
+            raise
 
     return {
         "sub": subject,
+        "token_sub": token_sub,
         "issuer": issuer,
         "audience": audience,
         "roles": roles_from_claims(claims),
