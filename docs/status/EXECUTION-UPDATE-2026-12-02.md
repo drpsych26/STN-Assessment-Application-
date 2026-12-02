@@ -63,7 +63,7 @@ The owner-referenced Phase 3 commit `56b15b0` and branch `d3a9593` were not foun
 ## 5. Website and corporate verification
 
 - Website main contains the custom-domain CNAME and its latest observed Pages deployment workflow completed successfully. The external endpoint could not be independently verified for HTTPS enforcement, redirect behaviour, active 404 response, or browser/device rendering.
-- A third-party company-data mirror currently reports Supportive Therapy Network Limited (NZBN 9429052750977) as Registered and records the 24 June 2026 annual return. This is not an official Companies Register extract and does not clear tax or regulatory flags.
+- The owner-supplied audit reports that a Companies Register mirror showed Supportive Therapy Network Limited (NZBN 9429052750977) as Registered and recorded the 24 June 2026 annual return. This session did not independently retrieve that mirror record or the official extract. Neither a mirror result nor the Companies Register extract clears separate IRD tax or regulatory flags.
 - The official Companies Register extract has not been downloaded or attached to the CORP-001 evidence folder.
 
 ## 6. Mandatory external gates still open
