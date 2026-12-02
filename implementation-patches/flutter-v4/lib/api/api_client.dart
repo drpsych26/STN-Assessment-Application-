@@ -56,7 +56,7 @@ class ApiClient {
   Future<Map<String, dynamic>> createClientRecord(
     Map<String, Object?> payload,
   ) async =>
-      _object(await _call("POST", ["v1", "clients"], payload));
+      _object(await _call("POST", ["v1", "clients", "synthetic-uat"], payload));
 
   Future<Map<String, dynamic>> createAssessment({
     required String clientId,
