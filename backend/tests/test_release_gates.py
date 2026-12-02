@@ -205,9 +205,9 @@ def test_symlink_artifact_is_rejected(repo):
     evidence = next(r for r in records if r["gate_id"] == "G08")
     outside = repo.parent / "outside-pen-test-report.pdf"
     outside.write_bytes(b"synthetic external report")
-    link = repo / "evidence" / "linked-report.pdf"
+    link = repo / "release" / "evidence" / "artifacts" / "linked-report.pdf"
     link.symlink_to(outside)
-    evidence["artifact"] = "evidence/linked-report.pdf"
+    evidence["artifact"] = "release/evidence/artifacts/linked-report.pdf"
     evidence["artifact_sha256"] = hashlib.sha256(outside.read_bytes()).hexdigest()
     g = status(decide(repo, records), "G08")
     assert g.status == rg.BLOCKED and any("symlinks" in x for x in g.reasons)
