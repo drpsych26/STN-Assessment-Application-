@@ -49,3 +49,31 @@ The owner confirms that all required external approvals—including clinical, go
 The CR-01 schedule and other external approval records remain in the controlled external store. G04 and G12 remain evidence-gated until references, hashes, scope and approved versions are mapped to the exact candidate. This is traceability and technical verification, not a request for new approval.
 
 **No production gate is passed by this document.** Clinical approval does not replace privacy, security, identity, instrument permission, infrastructure, recovery, operational response or final release evidence.
+
+## Execution evidence update — 2 December 2026
+
+This update supplements the 1 December record. It does not pass any release gate.
+
+### Repository and review evidence
+
+- The current assessment repository `main` commit after the execution reconciliation merge is `1f51358c067f12712e387193ef49adce2de2555b`.
+- PR #93 (execution reconciliation) was merged as commit `1f51358c067f12712e387193ef49adce2de2555b`. It records the 2 December evidence snapshot and is available at https://github.com/drpsych26/e-STN-Whole-Person-Assessment/pull/93.
+- The current PR #90 head is `eb5f8b273466b1530646bffbcd96d77523cc23ad`. Five latest-head CI workflows passed: Flutter web validation (run 46598148488), infrastructure validation (46598148467), API foundation checks (46598148527), static quality checks (46598148442), and verification (46598148454).
+- PR #90 remains open and was draft at inspection; no independent review submissions were recorded. It is not merged and is not part of main. Its record-bound scoring implementation must receive independent code review before merge.
+- PR #90 keeps `STN_ACTIVE_INSTRUMENTS` empty by default and explicitly leaves activation subject to G05 evidence. This is the correct fail-closed posture; CI passing does not authorise instrument activation.
+- The current main branch protection check returned `protected: false`; required status-check enforcement was off. This is an outstanding repository governance risk. The issue was recorded against production tracking issue #45. Do not infer that PR review protections are active.
+
+### Website reconciliation
+
+- The website main branch at inspection was `46804828508cd7b8c030d892029f700cb7f9618a`. The previously identified helpline branch `fix/helpline-hours-explicit-2026-12-01` had diverged (12 commits ahead, 2 behind). It was not merged.
+- A direct comparison of the published `index.html`, `support.html` and `safety.html` showed the 7am–midnight Lifeline hours wording already present on main and the branch. The branch therefore must not be merged blindly; remaining differences are broader page/README edits and require separate review.
+- The website repository `main` branch was reported unprotected. No settings change was made.
+- The Pages deployment on 1 December remains the latest deployment evidence located. The public DNS, certificate served for the custom domain, HTTPS enforcement/redirect, contact form delivery and device-level smoke test have not been independently verified in this execution.
+
+### Source-of-truth clarification
+
+The uploaded `PRODUCTION-NZ-REQUIREMENTS.md` and `DEPLOYMENT-CHECKLIST.md` both distinguish a browser demonstration/staging build from a production clinical record system. The uploaded Flutter MVP v4 README describes v4 as an MVP scaffold and explicitly lists authentication, role-based access, audit trails, consent capture and instrument validation as production additions. Those source documents do not support classifying the Flutter v4 pack or static HTML build as a production clinical platform.
+
+### Updated release decision
+
+**Release classification remains Level 1/2 for the complete ecosystem, not Level 4 or Level 5.** Existing engineering components and CI checks are real, but production identity, managed database, live secrets/key management, deployed backend, end-to-end real-environment verification, production backup/restore, independent security test, clinician UAT and exact-candidate gate evidence are not demonstrated by the evidence inspected on 2 December. No production deployment was performed in this session.
