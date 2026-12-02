@@ -31,7 +31,7 @@ import jwt
 from fastapi import APIRouter, HTTPException, Request, status
 
 from . import audit, db
-from .auth import _jwks_client
+from .auth import SubjectMappingError, _jwks_client, application_subject
 
 EVENT_KINDS = {"email_verified": "email", "phone_verified": "phone", "mfa_enrolled": "mfa"}
 CLOCK_SKEW_SECONDS = 60
@@ -92,12 +92,20 @@ def validate(token: str, now: datetime | None = None) -> dict[str, Any]:
         raise EventRejected("Event type is not a verification the platform accepts.")
     if claims.get("verified") is not True:
         raise EventRejected("Event does not confirm a verification.")
-    subject, event_id = claims.get("sub"), claims.get("jti")
-    if not isinstance(subject, str) or not _SUBJECT.match(subject):
+    token_sub, event_id = claims.get("sub"), claims.get("jti")
+    if not isinstance(token_sub, str) or not _SUBJECT.match(token_sub):
         raise EventRejected("Event subject is invalid.")
     if not isinstance(event_id, str) or not _EVENT_ID.match(event_id):
         raise EventRejected("Event id is invalid.")
-    return {"issuer": issuer, "event_id": event_id, "subject": subject, "kind": kind,
+    try:
+        subject, _ = application_subject(claims)
+    except SubjectMappingError as exc:
+        raise EventRejected("Event tenant and object identifiers are invalid.") from exc
+    except HTTPException as exc:
+        if exc.status_code == status.HTTP_503_SERVICE_UNAVAILABLE:
+            raise EventsNotConfigured("Identity subject mapping is not configured.") from exc
+        raise EventRejected("Event tenant is not authorised.") from exc
+    return {"issuer": issuer, "event_id": event_id, "subject": subject, "token_sub": token_sub, "kind": kind,
             "issued_at": datetime.fromtimestamp(float(iat), tz=timezone.utc).isoformat()}
 
 
