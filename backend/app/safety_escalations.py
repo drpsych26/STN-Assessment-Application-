@@ -144,6 +144,36 @@ def _assessment_of_client(conn: db.Conn, org: str, client_id: str, assessment_id
     return row is not None
 
 
+def _can_access(conn: db.Conn, actor: str, org: str, client_id: str, assessment_id: str | None) -> bool:
+    """Case-level access: owning clinician, or reviewer assigned to the linked active review."""
+    client = conn.execute(
+        "SELECT owner_sub, disposed_at FROM client_records WHERE id = ? AND org_id = ?",
+        (client_id, org),
+    ).fetchone()
+    if client is None or client["disposed_at"] is not None:
+        return False
+    if client["owner_sub"] == actor:
+        return True
+    if assessment_id is None:
+        return False
+    assessment = conn.execute(
+        "SELECT reviewer_sub, state, client_id, disposed_at FROM assessments WHERE id = ? AND org_id = ?",
+        (assessment_id, org),
+    ).fetchone()
+    return bool(assessment is not None and assessment["client_id"] == client_id
+        and assessment["disposed_at"] is None and assessment["reviewer_sub"] == actor
+        and assessment["state"] in {"in_review", "signed_off"})
+
+
+def _signed_off_assessment(conn: db.Conn, org: str, client_id: str, assessment_id: str) -> bool:
+    row = conn.execute(
+        "SELECT state, signed_off_by, signed_off_at FROM assessments "
+        "WHERE id = ? AND org_id = ? AND client_id = ? AND disposed_at IS NULL",
+        (assessment_id, org, client_id),
+    ).fetchone()
+    return bool(row is not None and row["state"] == "signed_off" and row["signed_off_by"] and row["signed_off_at"])
+
+
 def _load(conn: db.Conn, org: str, escalation_id: str) -> dict[str, Any] | None:
     return conn.execute(
         "SELECT * FROM safety_escalations WHERE id = ? AND org_id = ?", (escalation_id, org)
@@ -189,6 +219,8 @@ def open_escalation(actor: str, org: str, body: dict[str, Any]) -> dict[str, Any
             error, outcome = EscalationNotFound(client_id), "denied_or_missing"
         elif assessment_id is not None and not _assessment_of_client(conn, org, client_id, assessment_id):
             error, outcome = EscalationNotFound(assessment_id), "denied_or_missing"
+        elif not _can_access(conn, actor, org, client_id, assessment_id):
+            error, outcome = EscalationNotFound(client_id), "denied_or_missing"
         else:
             error, outcome = None, "ok"
             stamp = audit.now()
@@ -213,7 +245,7 @@ def acknowledge(actor: str, org: str, escalation_id: str) -> dict[str, Any]:
     with db.transaction() as conn:
         row = _load(conn, org, escalation_id)
         action = "safety_escalation.acknowledge"
-        if row is None:
+        if row is None or not _can_access(conn, actor, org, row["client_id"], row["assessment_id"]):
             error, outcome = EscalationNotFound(escalation_id), "denied_or_missing"
         elif row["status"] == "resolved":
             error, outcome = EscalationStateConflict("This escalation is resolved."), "rejected_state"
@@ -250,8 +282,12 @@ def resolve(actor: str, org: str, escalation_id: str, body: dict[str, Any]) -> d
         elif row["status"] != "acknowledged":
             error = EscalationStateConflict("An escalation must be acknowledged (owned) before it is resolved.")
             outcome = "rejected_state"
-        elif not _assessment_of_client(conn, org, row["client_id"], doc_ref):
-            error = EscalationInvalidInput("documentation_ref must be an assessment of this client in this organisation.")
+        elif row["owner_sub"] != actor:
+            error, outcome = EscalationNotFound(escalation_id), "denied_or_missing"
+        elif not _can_access(conn, actor, org, row["client_id"], row["assessment_id"]):
+            error, outcome = EscalationNotFound(escalation_id), "denied_or_missing"
+        elif not _signed_off_assessment(conn, org, row["client_id"], doc_ref):
+            error = EscalationInvalidInput("documentation_ref must be a signed-off assessment of this client in this organisation.")
             outcome = "rejected_documentation"
         else:
             error, outcome = None, "ok"
@@ -269,19 +305,27 @@ def resolve(actor: str, org: str, escalation_id: str, body: dict[str, Any]) -> d
 def get(actor: str, org: str, escalation_id: str) -> dict[str, Any]:
     with db.transaction() as conn:
         row = _load(conn, org, escalation_id)
-        error, outcome = (EscalationNotFound(escalation_id), "denied_or_missing") if row is None else (None, "ok")
+        visible = row is not None and _can_access(conn, actor, org, row["client_id"], row["assessment_id"])
+        error, outcome = (EscalationNotFound(escalation_id), "denied_or_missing") if not visible else (None, "ok")
         audit.append(conn, actor, "safety_escalation.read", "safety_escalation", escalation_id, outcome, org=org)
     return _finish(error, None if row is None else _view(row))
 
 
-def unresolved(actor: str, org: str) -> list[dict[str, Any]]:
-    """Every open or acknowledged escalation in the organisation: overdue first, then highest tier, then oldest."""
+def unresolved(actor: str, org: str, roles: Any = ()) -> list[dict[str, Any]]:
+    """Admins see metadata-only organisation queue; clinicians see only cases assigned to them."""
     now = datetime.now(timezone.utc)
     with db.transaction() as conn:
         rows = conn.execute(
             "SELECT * FROM safety_escalations WHERE org_id = ? AND status <> 'resolved' ORDER BY opened_at, id", (org,)
         ).fetchall()
         audit.append(conn, actor, "safety_escalation.queue", "safety_escalation", None, "ok", org=org)
+    if "admin" not in set(roles or ()):
+        visible_rows = []
+        with db.transaction() as conn:
+            for row in rows:
+                if _can_access(conn, actor, org, row["client_id"], row["assessment_id"]):
+                    visible_rows.append(row)
+        rows = visible_rows
     views = [_view(r, now) for r in rows]
     rank = {s: i for i, s in enumerate(reversed(SEVERITIES))}
     return sorted(views, key=lambda v: (not v["overdue"], rank[v["severity"]], v["opened_at"]))
@@ -290,7 +334,9 @@ def unresolved(actor: str, org: str) -> list[dict[str, Any]]:
 def for_client(actor: str, org: str, client_id: str) -> list[dict[str, Any]]:
     client_id = _ident(client_id, "client_id")
     with db.transaction() as conn:
-        if not _client_exists(conn, org, client_id):
+        owner = conn.execute("SELECT owner_sub FROM client_records WHERE id = ? AND org_id = ? AND disposed_at IS NULL",
+                             (client_id, org)).fetchone()
+        if owner is None or owner["owner_sub"] != actor:
             error, outcome, rows = EscalationNotFound(client_id), "denied_or_missing", []
         else:
             error, outcome = None, "ok"
