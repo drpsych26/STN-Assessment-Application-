@@ -1,11 +1,15 @@
 """Release gate engine: evidence validation and release blocking. Synthetic evidence only."""
 from __future__ import annotations
 
+import base64
 import copy
 import hashlib
 import json
 from datetime import date
 from pathlib import Path
+
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 import pytest
 
@@ -26,8 +30,40 @@ APPROVERS = {
 }
 
 
+
+PRIVATE_KEYS = {role: Ed25519PrivateKey.generate() for role in rg.APPROVER_ROLES}
+
+
+def trusted_keys_json() -> str:
+    values = {}
+    for role, private in PRIVATE_KEYS.items():
+        public = private.public_key().public_bytes(
+            encoding=serialization.Encoding.Raw,
+            format=serialization.PublicFormat.Raw,
+        )
+        identity = dict(APPROVERS[role])
+        identity["public_key"] = base64.b64encode(public).decode("ascii")
+        values[role] = identity
+    return json.dumps(values)
+
+
+def sign_record(record: dict) -> dict:
+    role = record["approver"]["role"]
+    record["signing_key_id"] = role
+    payload = {
+        "gate_id": record["gate_id"], "kind": record["kind"], "commit": record["commit"],
+        "artifact": record["artifact"], "artifact_sha256": record["artifact_sha256"],
+        "outcome": record["outcome"], "recorded_by": record["recorded_by"],
+        "recorded_on": record["recorded_on"], "approver": record["approver"],
+        "signing_key_id": record["signing_key_id"],
+    }
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    record["signature"] = base64.b64encode(PRIVATE_KEYS[role].sign(canonical)).decode("ascii")
+    return record
+
 @pytest.fixture
-def repo(tmp_path: Path) -> Path:
+def repo(tmp_path: Path, monkeypatch) -> Path:
+    monkeypatch.setenv("STN_APPROVER_TRUSTED_KEYS_JSON", trusted_keys_json())
     (tmp_path / "release" / "evidence" / "artifacts").mkdir(parents=True)
     return tmp_path
 
@@ -49,6 +85,7 @@ def full_evidence(repo: Path) -> list[dict]:
                    "recorded_on": "2026-11-24"}
             if kind == "approval" or gate.external_approver:
                 rec["approver"] = dict(APPROVERS[gate.approvals[0]])
+                sign_record(rec)
             records.append(rec)
     return records
 
@@ -73,7 +110,7 @@ def test_complete_valid_evidence_allows_release(repo):
     d = decide(repo, full_evidence(repo))
     assert d.allowed, rg.render_text(d)
     assert set(d.domain_readiness().values()) == {"READY"}
-    assert any("does not verify" in n for n in status(d, "G12").notes)
+    assert status(d, "G12").notes == []
 
 
 def test_technical_readiness_does_not_imply_clinical(repo):
@@ -153,14 +190,32 @@ def test_pen_test_must_be_independent(repo):
     assert g.status == rg.BLOCKED and any("independent of STN" in x for x in g.reasons)
 
 
-def test_external_artifact_is_accepted_but_flagged(repo):
+def test_external_artifact_url_is_rejected(repo):
     records = full_evidence(repo)
     rec = next(r for r in records if r["gate_id"] == "G08")
     rec["artifact"] = "https://example.org/synthetic-pen-test-report.pdf"
     g = status(decide(repo, records), "G08")
-    assert g.status == rg.PASSED and any("not verified by the engine" in n for n in g.notes)
-    rec["artifact"] = "http://example.org/report.pdf"
-    assert status(decide(repo, records), "G08").status == rg.BLOCKED
+    assert g.status == rg.BLOCKED and any("cannot fetch and verify" in x for x in g.reasons)
+
+
+
+def test_approvals_require_a_trusted_cryptographic_signature(repo, monkeypatch):
+    records = full_evidence(repo)
+    approval = next(r for r in records if r["gate_id"] == "G12")
+    approval["signature"] = base64.b64encode(b"not-a-valid-signature").decode("ascii")
+    g = status(decide(repo, records), "G12")
+    assert g.status == rg.BLOCKED and any("signature is invalid" in x for x in g.reasons)
+
+    records = full_evidence(repo)
+    approval = next(r for r in records if r["gate_id"] == "G12")
+    approval["approver"]["name"] = "Self-declared different person"
+    g = status(decide(repo, records), "G12")
+    assert g.status == rg.BLOCKED and any("does not match the trusted signing-key identity" in x for x in g.reasons)
+
+    monkeypatch.delenv("STN_APPROVER_TRUSTED_KEYS_JSON", raising=False)
+    records = full_evidence(repo)
+    g = status(decide(repo, records), "G12")
+    assert g.status == rg.BLOCKED and any("not present in protected" in x for x in g.reasons)
 
 
 def test_future_date_and_wrong_kind_are_rejected(repo):
