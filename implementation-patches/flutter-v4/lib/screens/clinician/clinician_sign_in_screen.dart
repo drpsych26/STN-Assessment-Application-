@@ -1,5 +1,7 @@
 import "package:flutter/material.dart";
 
+import "../../widgets/stn_page_frame.dart";
+
 import "clinician_home_screen.dart";
 import "clinician_services.dart";
 
@@ -41,7 +43,7 @@ class _ClinicianSignInScreenState extends State<ClinicianSignInScreen> {
     final config = widget.services.config;
     return Scaffold(
       appBar: AppBar(title: const Text("Clinician sign-in")),
-      body: ListView(
+      body: StnPageFrame(child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           const Card(
@@ -93,7 +95,7 @@ class _ClinicianSignInScreenState extends State<ClinicianSignInScreen> {
               ),
             ),
         ],
-      ),
+      )),
     );
   }
 }
