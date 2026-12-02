@@ -145,7 +145,7 @@ void main() {
       expect(result["id"], "client-record-1");
       final request = transport.requests.single;
       expect(request.method, "POST");
-      expect(request.url.path, "/stn/v1/clients");
+      expect(request.url.path, "/stn/v1/clients/synthetic-uat");
       expect(request.headers["Authorization"], "Bearer synthetic-token");
       expect(jsonDecode(request.body!), payload);
     });
