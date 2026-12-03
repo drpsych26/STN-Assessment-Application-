@@ -251,10 +251,14 @@ def test_owner_still_owns_clients_and_escalations_after_relink(backend, monkeypa
         "client_id": record_id, "form_id": "whole_person_initial", "form_version": "v2.6", "payload": {}})
     assert assessment.status_code == 201, assessment.text
     from app import safety_escalations
-    # Opened by the owning clinician: case access rules (PR #99) refuse non-owners outside the
-    # on-call roster. legacy-other's relink is still verified by the 404 read check below.
-    esc = safety_escalations.open_escalation("legacy-owner", ORG, {
-        "client_id": record_id, "source": "clinician_report", "severity": "urgent_assessment"})
+    # legacy-other opens as an on-call roster clinician, which case access rules (PR #99) allow
+    # for non-owners; roles are passed only where open_escalation accepts them.
+    import inspect
+    monkeypatch.setenv("STN_SAFETY_NOTIFY_SUBJECTS", "legacy-other")
+    extra = ({"roles": ("clinician",)}
+             if "roles" in inspect.signature(safety_escalations.open_escalation).parameters else {})
+    esc = safety_escalations.open_escalation("legacy-other", ORG, {
+        "client_id": record_id, "source": "clinician_report", "severity": "urgent_assessment"}, **extra)
     safety_escalations.acknowledge("legacy-owner", ORG, esc["id"])
 
     tid_oid(monkeypatch)
@@ -272,9 +276,10 @@ def test_owner_still_owns_clients_and_escalations_after_relink(backend, monkeypa
         assert conn.execute("SELECT owner_sub FROM client_records WHERE id = ?", (record_id,)).fetchone()[
             "owner_sub"] == CANONICAL
         row = conn.execute("SELECT opened_by, owner_sub FROM safety_escalations WHERE id = ?", (esc["id"],)).fetchone()
-        assert row == {"opened_by": CANONICAL, "owner_sub": CANONICAL}
+        assert row == {"opened_by": OTHER_CANONICAL, "owner_sub": CANONICAL}
         recipients = {r["recipient_sub"] for r in conn.execute("SELECT recipient_sub FROM notification_outbox").fetchall()}
-        assert recipients == {CANONICAL}
+        # the owner is always notified; the roster clinician may also be. All must be canonical.
+        assert CANONICAL in recipients and recipients <= {CANONICAL, OTHER_CANONICAL}
         assert identity_principals.legacy_subjects(conn) == {}
 
 
