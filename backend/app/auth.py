@@ -20,28 +20,56 @@ class SubjectMappingError(ValueError):
     """The verified token cannot be mapped to a configured application principal."""
 
 
-def application_subject(claims: dict[str, Any]) -> tuple[str, dict[str, str] | None]:
-    """Return the database principal and Entra identifiers; default OIDC mode remains sub."""
+SUBJECT_MODE_ENV = "STN_OIDC_SUBJECT_MODE"
+TENANT_ISSUER_TEMPLATE_ENV = "STN_OIDC_TENANT_ISSUER_TEMPLATE"
+DEFAULT_TENANT_ISSUER_TEMPLATE = "https://login.microsoftonline.com/{tid}/v2.0"
+
+
+def subject_mode() -> str:
+    """Configured subject-key mode ("sub" default, "tid_oid"); other values are returned as-is (invalid)."""
+    return os.getenv(SUBJECT_MODE_ENV, "sub").strip().lower() or "sub"
+
+
+def parse_allowed_tenants(raw: str) -> set[str]:
+    """Parse a comma-separated tenant GUID allowlist. Raises ValueError on any malformed entry."""
+    allowed: set[str] = set()
+    for value in raw.split(","):
+        value = value.strip()
+        if value:
+            allowed.add(str(uuid.UUID(value)))
+    return allowed
+
+
+def tenant_issuer(tenant_id: str) -> str:
+    """The only issuer accepted for a token carrying this tid (tid_oid mode)."""
+    template = os.getenv(TENANT_ISSUER_TEMPLATE_ENV, "").strip() or DEFAULT_TENANT_ISSUER_TEMPLATE
+    if template.count("{tid}") != 1 or not template.startswith("https://"):
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                            detail="The Entra tenant issuer template is invalid.")
+    return template.replace("{tid}", tenant_id)
+
+
+def application_subject(claims: dict[str, Any], *, bind_issuer: bool = True) -> tuple[str, dict[str, str] | None]:
+    """Return the database principal and Entra identifiers; default OIDC mode remains sub.
+
+    In tid_oid mode an access token (bind_issuer=True) must also carry the issuer of its own
+    tenant (iss == tenant_issuer(tid)) and must not be an app-only token (idtyp == "app").
+    Signed identity events come from a separate signer and pass bind_issuer=False.
+    """
     token_sub = claims.get("sub")
     if not isinstance(token_sub, str) or not token_sub.strip():
         raise SubjectMappingError("Access token has no valid subject.")
-    mode = os.getenv("STN_OIDC_SUBJECT_MODE", "sub").strip().lower() or "sub"
+    mode = subject_mode()
     if mode == "sub":
         return token_sub, None
     if mode != "tid_oid":
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                             detail="Identity subject mode is not configured correctly.")
-    raw_allowed = os.getenv("STN_OIDC_ALLOWED_TENANT_IDS", "")
-    allowed: set[str] = set()
-    for value in raw_allowed.split(","):
-        value = value.strip()
-        if not value:
-            continue
-        try:
-            allowed.add(str(uuid.UUID(value)))
-        except (ValueError, AttributeError):
-            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                                detail="The allowed Entra tenant list is invalid.")
+    try:
+        allowed = parse_allowed_tenants(os.getenv("STN_OIDC_ALLOWED_TENANT_IDS", ""))
+    except (ValueError, AttributeError):
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                            detail="The allowed Entra tenant list is invalid.")
     if not allowed:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                             detail="No Entra tenant is trusted; identity access is disabled.")
@@ -53,6 +81,12 @@ def application_subject(claims: dict[str, Any]) -> tuple[str, dict[str, str] | N
     if tenant_id not in allowed:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
                             detail="This Entra tenant is not authorised for STN.")
+    if bind_issuer:
+        if claims.get("iss") != tenant_issuer(tenant_id):
+            raise SubjectMappingError("Access token issuer does not match its tenant.")
+        if claims.get("idtyp") == "app":
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                                detail="App-only tokens are not accepted; a signed-in user is required.")
     return f"entra:{tenant_id}:{object_id}", {"tenant_id": tenant_id, "object_id": object_id}
 
 
@@ -130,6 +164,10 @@ def require_identity(
             identity_principals.record(
                 subject, entra_ids["tenant_id"], entra_ids["object_id"], issuer, token_sub
             )
+        except identity_principals.RelinkPending as exc:
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                                detail="Existing accounts have not been relinked to Entra principals; "
+                                       "identity access is disabled.") from exc
         except Exception as exc:
             from .db import StoreNotConfigured
             if isinstance(exc, StoreNotConfigured):

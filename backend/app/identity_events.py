@@ -98,7 +98,7 @@ def validate(token: str, now: datetime | None = None) -> dict[str, Any]:
     if not isinstance(event_id, str) or not _EVENT_ID.match(event_id):
         raise EventRejected("Event id is invalid.")
     try:
-        subject, _ = application_subject(claims)
+        subject, _ = application_subject(claims, bind_issuer=False)
     except SubjectMappingError as exc:
         raise EventRejected("Event tenant and object identifiers are invalid.") from exc
     except HTTPException as exc:

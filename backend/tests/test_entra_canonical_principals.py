@@ -16,13 +16,14 @@ TENANT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 OTHER_TENANT = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 OBJECT = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
 OTHER_OBJECT = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+TENANT_ISSUER = f"https://login.microsoftonline.com/{TENANT}/v2.0"
 
 client = TestClient(app, raise_server_exceptions=False)
 
 
 @pytest.fixture(autouse=True)
 def configured(monkeypatch):
-    monkeypatch.setenv("STN_OIDC_ISSUER", idp_fixtures.ISSUER)
+    monkeypatch.setenv("STN_OIDC_ISSUER", TENANT_ISSUER)
     monkeypatch.setenv("STN_OIDC_AUDIENCE", idp_fixtures.API_AUDIENCE)
     monkeypatch.setenv("STN_OIDC_JWKS_URL", idp_fixtures.JWKS_URL)
     monkeypatch.setenv("STN_OIDC_SUBJECT_MODE", "tid_oid")
@@ -33,7 +34,7 @@ def configured(monkeypatch):
 def token(sub: str, *, tid: str = TENANT, oid: str = OBJECT, email: str = "same@example.test") -> str:
     now = int(time.time())
     return jwt.encode({
-        "iss": idp_fixtures.ISSUER, "aud": idp_fixtures.API_AUDIENCE,
+        "iss": TENANT_ISSUER, "aud": idp_fixtures.API_AUDIENCE,
         "sub": sub, "tid": tid, "oid": oid, "email": email,
         "iat": now, "exp": now + 300,
     }, idp_fixtures.PRIVATE, algorithm="RS256")
