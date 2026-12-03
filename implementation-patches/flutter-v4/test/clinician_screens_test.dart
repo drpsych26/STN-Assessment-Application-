@@ -111,11 +111,12 @@ class _FakeApi implements ApiTransport {
   }
 }
 
-ClinicianServices _services(ApiConfig config, _FakeApi api) {
+ClinicianServices _services(ApiConfig config, _FakeApi api, {bool syntheticUat = false}) {
   final auth = AuthService(config: config, adapter: _Oidc(), store: MemoryTokenStore());
   return ClinicianServices(
     auth: auth,
     client: ApiClient(config: config, transport: api, accessToken: auth.accessToken),
+    syntheticUatEnabled: syntheticUat,
   );
 }
 
@@ -156,9 +157,25 @@ void main() {
     expect(find.byKey(const ValueKey("clinician-sign-in-button")), findsNothing);
   });
 
-  testWidgets("clinician can create a synthetic-only client record", (tester) async {
+  testWidgets("synthetic UAT tool is hidden unless the build enables it", (tester) async {
+    expect(kSyntheticUatEnabled, isFalse);
     final api = _FakeApi()..clinician = true;
     await _pumpHome(tester, HomeScreen(apiConfig: ready, clinicianServices: (c) => _services(c, api)));
+    await tester.tap(find.byKey(const ValueKey("clinician-sign-in-entry")));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey("clinician-sign-in-button")));
+    await tester.pumpAndSettle();
+    expect(api.calls, contains("GET /v1/me/access"));
+    expect(find.byKey(const ValueKey("synthetic-uat-card")), findsNothing);
+    expect(find.byKey(const ValueKey("create-synthetic-client-record")), findsNothing);
+  });
+
+  testWidgets("clinician can create a synthetic-only client record", (tester) async {
+    final api = _FakeApi()..clinician = true;
+    await _pumpHome(
+      tester,
+      HomeScreen(apiConfig: ready, clinicianServices: (c) => _services(c, api, syntheticUat: true)),
+    );
     await tester.tap(find.byKey(const ValueKey("clinician-sign-in-entry")));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey("clinician-sign-in-button")));
@@ -173,7 +190,16 @@ void main() {
     await tester.tap(find.byKey(const ValueKey("create-synthetic-client-record")));
     await tester.pumpAndSettle();
 
-    expect(find.text("Server client record ID: synthetic-client-record-1"), findsOneWidget);
+    expect(
+      find.text("SYNTHETIC test record ID (not a real client): synthetic-client-record-1"),
+      findsOneWidget,
+    );
+    final clientRef = tester.widget<TextField>(find.byWidgetPredicate(
+      (widget) => widget is TextField &&
+          widget.decoration?.labelText == "Client record reference",
+      skipOffstage: false,
+    ));
+    expect(clientRef.controller?.text, isEmpty);
     expect(api.calls, contains("POST /v1/clients/synthetic-uat"));
     expect(find.textContaining("No personal or clinical information was collected."), findsOneWidget);
   });

@@ -141,7 +141,7 @@ void main() {
         "data_classification": "synthetic",
         "purpose": "private_uat",
       };
-      final result = await clientWith(transport).createClientRecord(payload);
+      final result = await clientWith(transport).createSyntheticUatClientRecord(payload);
       expect(result["id"], "client-record-1");
       final request = transport.requests.single;
       expect(request.method, "POST");

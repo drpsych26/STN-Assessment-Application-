@@ -5,9 +5,18 @@ import "../../api/oidc_platform.dart";
 import "../../api/token_store.dart";
 import "../../api/transport_platform.dart";
 
+/// Compile-time switch for the synthetic UAT client-record tool. Off unless the
+/// build passes `--dart-define=STN_SYNTHETIC_UAT=true`; release builds omit it.
+const bool kSyntheticUatEnabled =
+    bool.fromEnvironment("STN_SYNTHETIC_UAT", defaultValue: false);
+
 /// Sign-in and API client for the clinician screens.
 class ClinicianServices {
-  ClinicianServices({required this.auth, required this.client});
+  ClinicianServices({
+    required this.auth,
+    required this.client,
+    this.syntheticUatEnabled = kSyntheticUatEnabled,
+  });
 
   /// Platform implementations: in the default build these are the offline
   /// stubs; the clinician API build variant swaps in AppAuth and package:http.
@@ -29,6 +38,9 @@ class ClinicianServices {
 
   final AuthService auth;
   final ApiClient client;
+
+  /// Shows the synthetic UAT client-record tool. Defaults to the build flag.
+  final bool syntheticUatEnabled;
 
   ApiConfig get config => auth.config;
 }
