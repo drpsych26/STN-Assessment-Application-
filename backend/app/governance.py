@@ -284,7 +284,7 @@ def due_for_disposal(actor: str, org: str) -> list[dict[str, Any]]:
             if reason is None and not _pending_disposal(conn, client["id"], org):
                 eligible_from = datetime.fromisoformat(anchor) + timedelta(days=days)
                 due.append({"client_id": client["id"], "retention_anchor": anchor,
-                            "eligible_from": _iso(eligible_from)})
+                            "eligible_from": _iso(eligible_from), "is_synthetic": bool(client["is_synthetic"])})
         audit.append(conn, actor, "retention.due.read", "retention", None, "ok", org=org)
     return due
 

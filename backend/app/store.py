@@ -21,8 +21,9 @@ from . import audit, db
 from .crypto import RecordIntegrityError, decrypt_payload, encrypt_payload
 from .db import DB_ENV, StoreNotConfigured  # re-exported for callers and tests
 
-__all__ = ["DB_ENV", "StoreNotConfigured", "RecordNotFound", "RecordDisposed", "create_record", "read_record",
-           "update_record", "client_row", "client_aad", "audit_entries"]
+__all__ = ["DB_ENV", "StoreNotConfigured", "RecordNotFound", "RecordDisposed", "SyntheticRecordReadOnly",
+           "create_record", "read_record", "read_record_with_flags", "update_record", "client_row", "client_aad",
+           "audit_entries"]
 
 
 class RecordNotFound(LookupError):
@@ -36,29 +37,40 @@ class RecordDisposed(LookupError):
     """The record was disposed under the retention policy; only its tombstone remains."""
 
 
+class SyntheticRecordReadOnly(Exception):
+    """Synthetic UAT records cannot be updated, so real data can never be stored under the synthetic marker."""
+
+
 def client_aad(record_id: str, owner_sub: str) -> bytes:
     return f"{record_id}\x1f{owner_sub}".encode("utf-8")
 
 
-def create_record(actor: str, org: str, payload: dict[str, Any]) -> str:
+def create_record(actor: str, org: str, payload: dict[str, Any], *, synthetic: bool = False) -> str:
+    """Create a record. ``synthetic`` is server-controlled: only the synthetic UAT route sets it."""
     db.dialect()  # fail closed before encrypting or touching storage
     record_id = str(uuid.uuid4())
     blob = encrypt_payload(payload, client_aad(record_id, actor))
     stamp = audit.now()
     with db.transaction() as conn:
         conn.execute(
-            "INSERT INTO client_records (id, org_id, owner_sub, created_at, updated_at, ciphertext) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (record_id, org, actor, stamp, stamp, blob),
+            "INSERT INTO client_records (id, org_id, owner_sub, created_at, updated_at, ciphertext, is_synthetic) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (record_id, org, actor, stamp, stamp, blob, 1 if synthetic else 0),
         )
-        audit.append(conn, actor, "create", "client", record_id, "ok", org=org)
+        audit.append(conn, actor, "create.synthetic" if synthetic else "create", "client", record_id, "ok", org=org)
     return record_id
 
 
 def read_record(actor: str, org: str, record_id: str) -> dict[str, Any]:
+    return read_record_with_flags(actor, org, record_id)[0]
+
+
+def read_record_with_flags(actor: str, org: str, record_id: str) -> tuple[dict[str, Any], bool]:
+    """Return the decrypted payload and the server-controlled synthetic marker."""
     outcome = "ok"
     payload: dict[str, Any] | None = None
     failure: Exception | None = None
+    synthetic = False
     with db.transaction() as conn:
         row = client_row(conn, record_id, org)
         if row is None or row["owner_sub"] != actor:
@@ -66,6 +78,7 @@ def read_record(actor: str, org: str, record_id: str) -> dict[str, Any]:
         elif row["disposed_at"] is not None:
             outcome, failure = "rejected_disposed", RecordDisposed(record_id)
         else:
+            synthetic = bool(row["is_synthetic"])
             try:
                 payload = decrypt_payload(row["ciphertext"], client_aad(record_id, row["owner_sub"]))
             except Exception as exc:  # integrity or key failure: audit, then re-raise after commit
@@ -75,7 +88,7 @@ def read_record(actor: str, org: str, record_id: str) -> dict[str, Any]:
         raise failure
     if payload is None:  # explicit check: assert statements are removed under python -O
         raise RecordIntegrityError(record_id)
-    return payload
+    return payload, synthetic
 
 
 def update_record(actor: str, org: str, record_id: str, payload: dict[str, Any]) -> None:
@@ -85,7 +98,7 @@ def update_record(actor: str, org: str, record_id: str, payload: dict[str, Any])
     with db.transaction() as conn:
         updated = conn.execute(
             "UPDATE client_records SET ciphertext = ?, updated_at = ? "
-            "WHERE id = ? AND org_id = ? AND owner_sub = ? AND disposed_at IS NULL",
+            "WHERE id = ? AND org_id = ? AND owner_sub = ? AND disposed_at IS NULL AND is_synthetic = 0",
             (blob, audit.now(), record_id, org, actor),
         ).rowcount
         if updated:
@@ -94,6 +107,8 @@ def update_record(actor: str, org: str, record_id: str, payload: dict[str, Any])
             row = client_row(conn, record_id, org)
             if row is not None and row["owner_sub"] == actor and row["disposed_at"] is not None:
                 outcome, failure = "rejected_disposed", RecordDisposed(record_id)
+            elif row is not None and row["owner_sub"] == actor and row["is_synthetic"]:
+                outcome, failure = "rejected_synthetic", SyntheticRecordReadOnly(record_id)
             else:
                 outcome, failure = "denied_or_missing", RecordNotFound(record_id)
         audit.append(conn, actor, "update", "client", record_id, outcome, org=org)

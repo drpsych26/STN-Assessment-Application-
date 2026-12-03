@@ -114,9 +114,13 @@ def _ident(value: Any, name: str) -> str:
     return value
 
 
+SYNTHETIC_INVITE_DETAIL = "Synthetic UAT records cannot be invited to the client portal."
+
+
 def _owned_client(conn: db.Conn, org: str, actor: str, client_id: str) -> dict[str, Any] | None:
     return conn.execute(
-        "SELECT id, owner_sub FROM client_records WHERE id = ? AND org_id = ? AND owner_sub = ? AND disposed_at IS NULL",
+        "SELECT id, owner_sub, is_synthetic FROM client_records "
+        "WHERE id = ? AND org_id = ? AND owner_sub = ? AND disposed_at IS NULL",
         (client_id, org, actor),
     ).fetchone()
 
@@ -169,8 +173,12 @@ def invite(actor: str, org: str, client_id: Any) -> dict[str, Any]:
     with db.transaction() as conn:
         account = _account(conn, org, client_id)
         action = "client_account.invite"
-        if _owned_client(conn, org, actor, client_id) is None:
+        owned = _owned_client(conn, org, actor, client_id)
+        if owned is None:
             error, outcome = ClientAccountNotFound(client_id), "denied_or_missing"
+        elif owned["is_synthetic"]:
+            error = ClientAccountConflict(SYNTHETIC_INVITE_DETAIL)
+            outcome = "rejected_synthetic"
         elif account is not None and account["status"] != INVITED:
             error = ClientAccountConflict(f"This client already has an account ({account['status']}).")
             outcome = "rejected_state"

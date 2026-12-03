@@ -79,6 +79,8 @@ The generated OpenAPI document is `openapi.json`. Regenerate it after route chan
 
 `STN_SYNTHETIC_UAT_ENABLED` defaults off. Set it to `true` only in an isolated non-production UAT environment. The synthetic client endpoint also refuses requests whenever `STN_ENVIRONMENT=production`.
 
+Synthetic records carry a server-controlled `client_records.is_synthetic` flag (migration 011) that only this endpoint sets and that the database will not let change. The generic `POST`/`PUT /v1/clients` routes reject any payload carrying a synthetic marker (422); `PUT` on a synthetic record returns 409; client-portal invitations and safety escalations are refused for synthetic records (409); `GET /v1/clients/{id}` and the retention due list report `is_synthetic`.
+
 
 | Variable | Purpose |
 |---|---|
