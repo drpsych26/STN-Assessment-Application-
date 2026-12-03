@@ -6,14 +6,19 @@ Status is derived from evidence every time; it is never stored or set by hand.
 What the engine checks (and does not check):
 - Each gate lists the evidence kinds it needs and the approvals it needs (by role).
 - Every record must name the release commit, an artifact and an outcome (pass or fail).
-- Artifacts inside the repository (a relative path) must exist at the evaluated checkout and
-  match the recorded SHA-256. Artifacts outside it (an https URL) must carry a SHA-256 of the
-  document; the engine cannot fetch or verify them and says so in the result.
+- Every artifact must be a non-empty regular file under release/evidence/artifacts/ at the
+  evaluated checkout and match the recorded SHA-256. External URLs are rejected: the engine
+  cannot fetch or verify them.
 - Approvals need an approver name, role and organisation, an approver who is not the person
-  who recorded the evidence, and a digest-pinned signed record as the artifact. Clinical
-  approvals also need a professional registration identifier. The engine checks that these
-  are present and consistent; it cannot confirm anyone's identity or registration. Those
-  are verified by the people accountable for the gate.
+  who recorded any evidence for the gate, and an Ed25519 signature from a key in protected
+  runtime configuration. The signature covers the approval record and every other evidence
+  record for that gate and commit (kind, artifact path, SHA-256, outcome, recorder), so any
+  change to the gate's evidence after signing invalidates the approval. Clinical approvals
+  also need a professional registration identifier. The engine cannot confirm anyone's
+  identity or registration; those are verified by the people accountable for the gate.
+- Separation of duties is checked on trusted signing identities (key ID, public key or trusted
+  name): the G13 release authoriser cannot have approved any other gate, and one identity
+  cannot approve gates assigned to different roles.
 - G08 (penetration test) must come from an organisation other than STN.
 - G13 (final release authorisation) is blocked until G01-G12 have all passed.
 - A failing record for the commit fails the gate, whatever else is recorded.
@@ -36,6 +41,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path, PurePosixPath
@@ -117,6 +123,8 @@ GATE_IDS = {g.gate_id for g in GATES}
 PASSED, FAILED, BLOCKED = "PASSED", "FAILED", "BLOCKED"
 _SHA40 = re.compile(r"^[0-9a-f]{40}$")
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
+ARTIFACT_ROOT = PurePosixPath("release/evidence/artifacts")
+_HONORIFICS = frozenset({"dr", "doctor", "prof", "professor", "mr", "mrs", "ms", "miss", "mx", "sir", "dame"})
 
 
 class EvidenceError(ValueError):
@@ -198,12 +206,43 @@ def load_evidence(path: Path) -> list[Evidence]:
         raise EvidenceError(f"{path} is not valid JSON: {exc}") from exc
 
 
-def _approval_payload(e: Evidence) -> bytes:
-    """Canonical bytes signed by an authorised approver; includes the exact release and artifact."""
+def normalise_name(name: str) -> str:
+    """Comparable form of a person's name: Unicode NFKC, case-folded, whitespace and punctuation
+    collapsed, leading honorifics (Dr, Prof, ...) removed."""
+    text = unicodedata.normalize("NFKC", name or "").casefold()
+    text = re.sub(r"[^\w\s-]", " ", text)
+    words = text.split()
+    while words and words[0] in _HONORIFICS:
+        words.pop(0)
+    return " ".join(words)
+
+
+def _evidence_digest_entry(e: Evidence) -> dict[str, str]:
+    return {"gate_id": e.gate_id, "kind": e.kind, "commit": e.commit, "artifact": e.artifact,
+            "artifact_sha256": e.artifact_sha256, "outcome": e.outcome, "recorded_by": e.recorded_by,
+            "recorded_on": e.recorded_on}
+
+
+def _bound_evidence(e: Evidence, gate_records: Iterable[Evidence]) -> list[Evidence]:
+    """The other evidence records for the same gate and commit that an approval signature covers.
+
+    Approval records are signed individually and are not part of another approval's payload."""
+    return [r for r in gate_records
+            if r is not e and r.gate_id == e.gate_id and r.commit == e.commit and r.kind != "approval"]
+
+
+def approval_payload(e: Evidence, gate_records: Iterable[Evidence] = ()) -> bytes:
+    """Canonical bytes signed by an authorised approver.
+
+    Covers the approval record itself and every other non-approval evidence record for the same gate
+    and commit, so repointing, re-hashing, adding or removing gate evidence invalidates the signature."""
+    bound = sorted((_evidence_digest_entry(r) for r in _bound_evidence(e, gate_records)),
+                   key=lambda v: json.dumps(v, sort_keys=True, ensure_ascii=False))
     value = {
         "gate_id": e.gate_id, "kind": e.kind, "commit": e.commit, "artifact": e.artifact,
         "artifact_sha256": e.artifact_sha256, "outcome": e.outcome, "recorded_by": e.recorded_by,
         "recorded_on": e.recorded_on, "approver": e.approver, "signing_key_id": e.signing_key_id,
+        "gate_evidence": bound,
     }
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
@@ -220,7 +259,7 @@ def _trusted_approver_keys() -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
-def _verify_approver_signature(e: Evidence) -> str | None:
+def _verify_approver_signature(e: Evidence, gate_records: Iterable[Evidence] = ()) -> str | None:
     if not e.signing_key_id or not e.signature:
         return "approval requires signing_key_id and an Ed25519 signature"
     trusted = _trusted_approver_keys()
@@ -237,14 +276,18 @@ def _verify_approver_signature(e: Evidence) -> str | None:
         public_bytes = base64.b64decode(key_record.get("public_key", ""), validate=True)
         signature_bytes = base64.b64decode(e.signature, validate=True)
         public_key = Ed25519PublicKey.from_public_bytes(public_bytes)
-        public_key.verify(signature_bytes, _approval_payload(e))
+        public_key.verify(signature_bytes, approval_payload(e, gate_records))
     except (ValueError, TypeError, binascii.Error, InvalidSignature):
         return "approver signature is invalid"
     return None
 
 
-def _record_problems(e: Evidence, gate: Gate, repo_root: Path, today: date) -> tuple[list[str], list[str]]:
-    """Return (problems, notes) for one record. Any problem makes the record invalid."""
+def _record_problems(e: Evidence, gate: Gate, repo_root: Path, today: date,
+                     gate_records: Iterable[Evidence] = ()) -> tuple[list[str], list[str]]:
+    """Return (problems, notes) for one record. Any problem makes the record invalid.
+
+    gate_records are all records for this gate and commit; approvals must be signed over them."""
+    gate_records = list(gate_records)
     problems: list[str] = []
     notes: list[str] = []
     label = f"{e.kind} record by {e.recorded_by}"
@@ -270,6 +313,8 @@ def _record_problems(e: Evidence, gate: Gate, repo_root: Path, today: date) -> t
         rel = PurePosixPath(e.artifact)
         if rel.is_absolute() or ".." in rel.parts:
             problems.append(f"{label}: artifact path must be relative and inside the repository")
+        elif rel.parts[:len(ARTIFACT_ROOT.parts)] != ARTIFACT_ROOT.parts or len(rel.parts) <= len(ARTIFACT_ROOT.parts):
+            problems.append(f"{label}: artifact must be a file under {ARTIFACT_ROOT}/")
         else:
             target = repo_root / rel
             cursor = repo_root
@@ -285,7 +330,7 @@ def _record_problems(e: Evidence, gate: Gate, repo_root: Path, today: date) -> t
                 problems.append(f"{label}: artifact {e.artifact} does not exist at this checkout")
             else:
                 try:
-                    resolved_root = repo_root.resolve(strict=True)
+                    resolved_root = (repo_root / ARTIFACT_ROOT).resolve(strict=True)
                     resolved_target = target.resolve(strict=True)
                 except (OSError, RuntimeError):
                     problems.append(f"{label}: artifact path could not be resolved safely")
@@ -294,11 +339,13 @@ def _record_problems(e: Evidence, gate: Gate, repo_root: Path, today: date) -> t
                         problems.append(f"{label}: artifact path resolves outside the repository evidence root")
                     elif not resolved_target.is_file():
                         problems.append(f"{label}: artifact {e.artifact} does not exist at this checkout")
+                    elif resolved_target.stat().st_size == 0:
+                        problems.append(f"{label}: artifact {e.artifact} is empty")
                     elif hashlib.sha256(resolved_target.read_bytes()).hexdigest() != e.artifact_sha256:
                         problems.append(f"{label}: artifact {e.artifact} does not match its recorded SHA-256")
     if e.kind == "approval" or gate.external_approver:
         a = e.approver or {}
-        signature_problem = _verify_approver_signature(e)
+        signature_problem = _verify_approver_signature(e, gate_records)
         if signature_problem:
             problems.append(f"{label}: {signature_problem}")
         for key in ("name", "role", "organisation"):
@@ -313,11 +360,74 @@ def _record_problems(e: Evidence, gate: Gate, repo_root: Path, today: date) -> t
             else:
                 notes.append(f"{label}: registration {a['registration_id']} must be checked on the public register; "
                              "the engine does not verify it")
-        if a.get("name", "").strip().lower() == e.recorded_by.strip().lower():
+        approver_names = {normalise_name(a.get("name", ""))} - {""}
+        key_record = _trusted_approver_keys().get(e.signing_key_id or "")
+        if isinstance(key_record, dict) and isinstance(key_record.get("name"), str):
+            approver_names |= {normalise_name(key_record["name"])} - {""}
+        recorders = {normalise_name(r.recorded_by) for r in gate_records + [e]}
+        if approver_names & recorders:
             problems.append(f"{label}: the approver cannot be the person who recorded the evidence")
         if gate.external_approver and a.get("organisation", "").strip().lower() == STN_ORGANISATION.lower():
             problems.append(f"{label}: {gate.gate_id} must be carried out by an organisation independent of STN")
     return problems, notes
+
+
+def _signing_identity_groups(approvals: list[Evidence]) -> list[list[Evidence]]:
+    """Group approval records by trusted signing identity.
+
+    Two approvals belong to the same identity when they share a signing key ID, the same trusted
+    public key, or the same normalised trusted name. Grouping is transitive."""
+    trusted = _trusted_approver_keys()
+    parent = list(range(len(approvals)))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    seen: dict[tuple[str, str], int] = {}
+    for index, e in enumerate(approvals):
+        record = trusted.get(e.signing_key_id or "")
+        record = record if isinstance(record, dict) else {}
+        markers = [("key_id", e.signing_key_id or "")]
+        if isinstance(record.get("public_key"), str):
+            markers.append(("public_key", record["public_key"].strip()))
+        name = normalise_name(record["name"]) if isinstance(record.get("name"), str) else ""
+        markers.append(("name", name or normalise_name((e.approver or {}).get("name", ""))))
+        for marker in markers:
+            if not marker[1]:
+                continue
+            if marker in seen:
+                parent[find(index)] = find(seen[marker])
+            else:
+                seen[marker] = index
+    groups: dict[int, list[Evidence]] = {}
+    for index, e in enumerate(approvals):
+        groups.setdefault(find(index), []).append(e)
+    return list(groups.values())
+
+
+def _separation_of_duties(approvals: list[Evidence]) -> dict[str, list[str]]:
+    """Return gate_id -> reasons for approvals that break separation of duties."""
+    final_gate = next(g.gate_id for g in GATES if g.requires_all_prior)
+    violations: dict[str, list[str]] = {}
+    for group in _signing_identity_groups(approvals):
+        keys = ", ".join(sorted({e.signing_key_id or "?" for e in group}))
+        gates = sorted({e.gate_id for e in group})
+        roles = sorted({(e.approver or {}).get("role", "") for e in group})
+        if final_gate in gates and len(gates) > 1:
+            others = [g for g in gates if g != final_gate]
+            reason = (f"separation of duties: the {final_gate} release authoriser (signing key {keys}) "
+                      f"also approved {', '.join(others)}")
+            for gate_id in gates:
+                violations.setdefault(gate_id, []).append(reason)
+        if len(roles) > 1:
+            reason = (f"separation of duties: one signing identity (key {keys}) approved gates for "
+                      f"different roles ({', '.join(roles)}: {', '.join(gates)})")
+            for gate_id in gates:
+                violations.setdefault(gate_id, []).append(reason)
+    return violations
 
 
 def evaluate(commit: str, evidence: Iterable[Evidence], repo_root: Path, today: date | None = None) -> ReleaseDecision:
@@ -328,21 +438,35 @@ def evaluate(commit: str, evidence: Iterable[Evidence], repo_root: Path, today: 
     for e in records:
         if e.gate_id not in GATE_IDS:
             raise EvidenceError(f"Unknown gate {e.gate_id!r} in evidence.")
-    results: list[GateResult] = []
+    # Phase 1: validate each record against its gate.
+    checked: dict[str, tuple[list[Evidence], list[Evidence], list[str], list[str]]] = {}
     for gate in GATES:
-        result = GateResult(gate, BLOCKED)
         mine = [e for e in records if e.gate_id == gate.gate_id]
         current = [e for e in mine if e.commit == commit]
-        if mine and not current:
-            result.reasons.append("evidence exists only for other commits")
         valid: list[Evidence] = []
+        reasons: list[str] = []
+        notes: list[str] = []
+        if mine and not current:
+            reasons.append("evidence exists only for other commits")
         for e in current:
-            problems, notes = _record_problems(e, gate, repo_root, today)
-            result.notes.extend(notes)
+            problems, record_notes = _record_problems(e, gate, repo_root, today, current)
+            notes.extend(record_notes)
             if problems:
-                result.reasons.extend(problems)
+                reasons.extend(problems)
             else:
                 valid.append(e)
+        checked[gate.gate_id] = (mine, valid, reasons, notes)
+    # Phase 2: separation of duties across every valid, signed approval in the release.
+    signed = [e for gate in GATES for e in checked[gate.gate_id][1]
+              if e.approver and e.signing_key_id and (e.kind == "approval" or gate.external_approver)]
+    sod = _separation_of_duties(signed)
+    # Phase 3: gate status.
+    results: list[GateResult] = []
+    for gate in GATES:
+        mine, valid, reasons, notes = checked[gate.gate_id]
+        current = [e for e in mine if e.commit == commit]
+        result = GateResult(gate, BLOCKED, reasons=list(reasons), notes=list(notes))
+        result.reasons.extend(sod.get(gate.gate_id, []))
         failing = [e for e in valid if e.outcome == "fail"]
         passing = [e for e in valid if e.outcome == "pass"]
         result.missing_evidence = [k for k in gate.evidence if not any(e.kind == k for e in passing)]
