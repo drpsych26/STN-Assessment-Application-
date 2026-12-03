@@ -185,7 +185,13 @@ def test_non_object_body_rejected(db_path, as_user):
     assert client.post("/v1/clients", json=["not", "an", "object"]).status_code == 422
 
 
-def test_client_routes_require_identity(db_path):
+def test_client_routes_require_identity(db_path, monkeypatch):
     assert client.post("/v1/clients", json={"x": 1}).status_code == 401
     assert client.get("/v1/clients/anything").status_code == 401
+    # When the synthetic UAT route is enabled it still requires a verified identity.
+    monkeypatch.delenv("STN_ENVIRONMENT", raising=False)
+    monkeypatch.setenv("STN_SYNTHETIC_UAT_ENABLED", "true")
     assert client.post("/v1/clients/synthetic-uat", json={}).status_code == 401
+    # When disabled it is hidden (404) before any authentication or storage check.
+    monkeypatch.delenv("STN_SYNTHETIC_UAT_ENABLED")
+    assert client.post("/v1/clients/synthetic-uat", json={}).status_code == 404

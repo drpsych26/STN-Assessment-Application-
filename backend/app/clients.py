@@ -58,16 +58,28 @@ async def create_client_record(request: Request, identity: dict = Depends(requir
     return {"id": record_id}
 
 
-@router.post("/synthetic-uat", status_code=status.HTTP_201_CREATED)
-async def create_synthetic_uat_client_record(
-    request: Request, identity: dict = Depends(require_clinician)
-) -> dict:
-    """Create a strictly synthetic UAT record; unavailable in production."""
+def _synthetic_uat_enabled() -> None:
+    """Hide the synthetic UAT route (404) in production or unless explicitly enabled.
+
+    Runs as a path-operation dependency, before authentication and storage checks,
+    so a production deployment answers 404 rather than a storage or auth error.
+    """
     if (
         os.getenv("STN_ENVIRONMENT", "").strip().lower() == "production"
         or os.getenv("STN_SYNTHETIC_UAT_ENABLED", "").strip().lower() not in {"true", "1", "yes"}
     ):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Endpoint not found.")
+
+
+@router.post(
+    "/synthetic-uat",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(_synthetic_uat_enabled)],
+)
+async def create_synthetic_uat_client_record(
+    request: Request, identity: dict = Depends(require_clinician)
+) -> dict:
+    """Create a strictly synthetic UAT record; unavailable in production."""
     payload = await _payload(request)
     expected = {
         "record_type", "synthetic_case_id", "data_classification", "purpose",
