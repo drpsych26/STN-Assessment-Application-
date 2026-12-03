@@ -16,6 +16,7 @@ role-protected route after the role, MFA and organisation checks:
   organisation is refused (403) even with a valid token. The denial is audited.
 - When STN_ACCOUNT_REGISTRY_REQUIRED is true, an unregistered subject is refused
   too. Production should set it, so that the access review covers everyone.
+  In STN_OIDC_SUBJECT_MODE=tid_oid this is forced on whatever the setting says.
   Bootstrap the first admin with `python -m app.accounts register ...`.
 - If the registry cannot be read: 503 when registration is required. When it is
   not required and no record store is configured, the check is skipped (routes
@@ -86,6 +87,12 @@ class AccountRegistryUnavailable(RuntimeError):
 
 
 def registry_required() -> bool:
+    """Unregistered subjects are refused when STN_ACCOUNT_REGISTRY_REQUIRED is set, and always in any
+    subject mode other than the default "sub" (tid_oid): a re-keyed subject that is missing from the
+    registry must never be admitted as if it were a new, unrestricted account."""
+    mode = os.getenv("STN_OIDC_SUBJECT_MODE", "sub").strip().lower() or "sub"
+    if mode != "sub":
+        return True
     return os.getenv(REQUIRED_ENV, "false").strip().lower() in {"true", "1", "yes", "on"}
 
 
