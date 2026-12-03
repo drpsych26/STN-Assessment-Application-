@@ -241,12 +241,12 @@ def test_admin_governance_routes_need_admin_and_same_org(backend, act, retention
 
 def test_unresolved_safety_escalation_blocks_disposal(backend, act, retention):
     cid = new_client(act)
-    aid = signed_off_assessment(act, cid)
     act(OWNER, "clinician")
     opened = client.post("/v1/safety-escalations", json={"client_id": cid, "source": "clinician_report",
                                                         "severity": "increased_concern"})
     assert opened.status_code == 201, opened.text
     esc = opened.json()["id"]
+    aid = signed_off_assessment(act, cid)  # documentation signed off after the escalation was opened
     retention()
     act(ADMIN1, "admin")
     assert client.get("/v1/admin/retention/due").json() == []

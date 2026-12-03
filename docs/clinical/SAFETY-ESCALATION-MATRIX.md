@@ -19,8 +19,9 @@ Windows are configurable per deployment with `STN_SAFETY_ACK_MINUTES` (for examp
 
 1. A positive screening response is not a risk classification. The tier is chosen and recorded by a clinician.
 2. Clinicians and reviewers open, acknowledge (take ownership), hand over, and resolve. Admins can see the queue but cannot act on it.
+   Case access is limited to the client's owning clinician, the reviewer assigned to the linked review, the clinician who currently owns the escalation (kept even if the linked review is reassigned), and subjects in `STN_SAFETY_NOTIFY_SUBJECTS` (the on-call roster) who hold a clinical role. Roster clinicians can see the queue, open, acknowledge, take over and (once they own the case) resolve, so a notified on-call clinician can act when the owner is off shift. Other clinicians do not get access, and an admin on the roster without a clinical role still cannot act. Every acknowledgement and handover is audited. Roster membership is an engineering default pending D-SAFE-01.
 3. Severity is fixed once opened. If concern rises, a new escalation is opened at the higher tier; the earlier one stays on record.
-4. Resolution needs a coded outcome and a documentation reference (an assessment of the same client). Free text is not stored.
+4. Resolution needs a coded outcome and a documentation reference: an assessment of the same client, independently signed off **at or after the escalation was opened** (older documentation cannot close a newer concern). The assessment id and its content hash are stored on the resolution record, and the hash on the resolution audit event. Free text is not stored. Whether anything other than an independently signed-off assessment may close an escalation is open decision D-SAFE-07.
 5. Escalations cannot be deleted, and resolved escalations cannot be reopened or edited (database triggers).
 6. Every action, including refused ones, is written to the hash-chained audit log.
 
@@ -40,6 +41,7 @@ Windows are configurable per deployment with `STN_SAFETY_ACK_MINUTES` (for examp
 | D-SAFE-04 | Whether the clinician who opened an urgent or emergency escalation may also resolve it alone, or a second clinician must review | Clinical lead |
 | D-SAFE-05 | Which assessment items or safety-flag codes should prompt a clinician to open an escalation, and at which tier | Clinical lead |
 | D-SAFE-06 | Confirm that client-record disposal stays blocked while an escalation is unresolved (enforced from 25 Nov 2026 as a safe default; the privacy officer and clinical lead may change it) | Privacy officer + clinical lead |
+| D-SAFE-07 | What documentation may close (resolve) an escalation without an independent second-clinician sign-off. Today only an assessment of the client signed off by a different clinician at or after the escalation was opened is accepted, so a crisis case for a new client, or when no reviewer is available, cannot be closed until a sign-off exists (the case stays open and visible). Decide whether, for example, a contemporaneous clinician-authored record may close it, for which tiers and resolution codes, and whether a later independent review is then required. Engineering must not relax the rule before this is decided. | Clinical lead |
 
 ## 5. New Zealand crisis contacts (verified 25 November 2026)
 
