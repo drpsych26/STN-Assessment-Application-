@@ -42,6 +42,10 @@ SUBJECT_COLUMNS: dict[str, tuple[str, ...]] = {
     "privacy_requests": ("logged_by", "responded_by", "closed_by"),
     "correction_statements": ("attached_by",),
     "safety_escalations": ("opened_by", "owner_sub", "resolved_by"),
+    # HIPC Rule 3A register (PR #116). Listed ahead of that table existing; present_subject_columns
+    # skips tables not yet created, so this registry works whichever order the migrations land in.
+    "rule3a_collection_records": ("created_by",),
+    "rule3a_collection_actions": ("created_by",),
     "identity_verification_events": ("subject",),
     "client_accounts": ("subject", "invited_by", "activated_by", "status_changed_by"),
     "client_acknowledgements": ("subject",),
@@ -70,10 +74,24 @@ def _legacy_filter(column: str) -> str:
 _LEGACY_PARAMS = tuple(f"{prefix}%" for prefix in NON_LEGACY_PREFIXES)
 
 
+def _table_exists(conn: db.Conn, table: str) -> bool:
+    if conn.kind == "postgres":
+        row = conn.execute("SELECT to_regclass(?) AS t", (table,)).fetchone()
+        return row is not None and row["t"] is not None
+    return conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (table,)
+    ).fetchone() is not None
+
+
+def present_subject_columns(conn: db.Conn) -> dict[str, tuple[str, ...]]:
+    """SUBJECT_COLUMNS restricted to tables that exist in this database's schema."""
+    return {t: cols for t, cols in SUBJECT_COLUMNS.items() if _table_exists(conn, t)}
+
+
 def legacy_subjects(conn: db.Conn) -> dict[str, int]:
     """Every legacy-format subject still stored, with the number of column values holding it."""
     found: dict[str, int] = {}
-    for table, columns in SUBJECT_COLUMNS.items():
+    for table, columns in present_subject_columns(conn).items():
         for column in columns:
             rows = conn.execute(
                 f"SELECT {column} AS s, COUNT(*) AS n FROM {table} "  # nosec B608 - fixed identifiers

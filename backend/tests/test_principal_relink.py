@@ -231,7 +231,9 @@ def test_subject_column_registry_covers_the_schema(backend):
             ).fetchall()}
     found = {(t, c) for t, c in columns
              if c.endswith("_sub") or c.endswith("_by") or c in {"subject", "actor"}}
-    listed = {(t, c) for t, cols in identity_principals.SUBJECT_COLUMNS.items() for c in cols}
+    with db.transaction() as conn:
+        present = identity_principals.present_subject_columns(conn)
+    listed = {(t, c) for t, cols in present.items() for c in cols}
     assert found - excluded - not_subjects == listed
 
 
@@ -249,7 +251,9 @@ def test_owner_still_owns_clients_and_escalations_after_relink(backend, monkeypa
         "client_id": record_id, "form_id": "whole_person_initial", "form_version": "v2.6", "payload": {}})
     assert assessment.status_code == 201, assessment.text
     from app import safety_escalations
-    esc = safety_escalations.open_escalation("legacy-other", ORG, {
+    # Opened by the owning clinician: case access rules (PR #99) refuse non-owners outside the
+    # on-call roster. legacy-other's relink is still verified by the 404 read check below.
+    esc = safety_escalations.open_escalation("legacy-owner", ORG, {
         "client_id": record_id, "source": "clinician_report", "severity": "urgent_assessment"})
     safety_escalations.acknowledge("legacy-owner", ORG, esc["id"])
 
@@ -268,7 +272,7 @@ def test_owner_still_owns_clients_and_escalations_after_relink(backend, monkeypa
         assert conn.execute("SELECT owner_sub FROM client_records WHERE id = ?", (record_id,)).fetchone()[
             "owner_sub"] == CANONICAL
         row = conn.execute("SELECT opened_by, owner_sub FROM safety_escalations WHERE id = ?", (esc["id"],)).fetchone()
-        assert row == {"opened_by": OTHER_CANONICAL, "owner_sub": CANONICAL}
+        assert row == {"opened_by": CANONICAL, "owner_sub": CANONICAL}
         recipients = {r["recipient_sub"] for r in conn.execute("SELECT recipient_sub FROM notification_outbox").fetchall()}
         assert recipients == {CANONICAL}
         assert identity_principals.legacy_subjects(conn) == {}

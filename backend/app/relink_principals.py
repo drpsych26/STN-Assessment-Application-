@@ -50,7 +50,7 @@ from typing import Any
 from . import audit, db
 from .crypto import decrypt_payload, encrypt_payload
 from .auth import parse_allowed_tenants
-from .identity_principals import NON_LEGACY_PREFIXES, SUBJECT_COLUMNS, legacy_subjects
+from .identity_principals import NON_LEGACY_PREFIXES, legacy_subjects, present_subject_columns
 
 ACTOR = "operator:relink"
 HEADER = ["legacy_sub", "tid", "oid"]
@@ -136,7 +136,7 @@ def _db_errors() -> tuple[type[BaseException], ...]:
 def _lift_triggers(conn: db.Conn) -> list[str]:
     """Disable the immutability triggers on subject tables; return what restore needs."""
     restore: list[str] = []
-    for table in SUBJECT_COLUMNS:
+    for table in present_subject_columns(conn):
         if conn.kind == "postgres":
             conn.execute(f"ALTER TABLE {table} DISABLE TRIGGER USER")  # nosec B608 - fixed identifiers
             restore.append(f"ALTER TABLE {table} ENABLE TRIGGER USER")
@@ -236,7 +236,7 @@ def _apply(conn: db.Conn, mapping: list[dict[str, str]], operator: str, mapping_
     updated: dict[str, int] = {}
     try:
         _rebind_ciphertexts(conn, mapping, updated)
-        for table, columns in SUBJECT_COLUMNS.items():
+        for table, columns in present_subject_columns(conn).items():
             for column in columns:
                 count = 0
                 for m in mapping:
