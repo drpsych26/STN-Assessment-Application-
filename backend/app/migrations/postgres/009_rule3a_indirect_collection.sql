@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS rule3a_collection_records (
     collecting_agency_address TEXT NOT NULL,
     holding_agency_name TEXT NOT NULL,
     holding_agency_address TEXT NOT NULL,
-    law_authorised BOOLEAN NOT NULL,
+    law_authorised INTEGER NOT NULL CHECK (law_authorised IN (0, 1)),
     law_reference TEXT,
     created_by TEXT NOT NULL,
     created_at TEXT NOT NULL

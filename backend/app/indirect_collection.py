@@ -97,6 +97,7 @@ def _actions(conn: db.Conn, collection_id: str, org: str) -> list[dict[str, Any]
 def _public(row: dict[str, Any], actions: list[dict[str, Any]]) -> dict[str, Any]:
     result = dict(row)
     result["intended_recipients"] = json.loads(result["intended_recipients"])
+    result["law_authorised"] = bool(result["law_authorised"])
     result["rule3a_applicable"] = date.fromisoformat(result["collection_date"]) >= RULE3A_START
     result["actions"] = actions
     result["notice_recorded"] = any(a["action_type"] == "notice_sent" for a in actions)
