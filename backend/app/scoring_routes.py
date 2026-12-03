@@ -19,6 +19,16 @@ record_author = require_roles(CLINICIAN)
 staff = require_roles(CLINICIAN, REVIEWER, ADMIN)
 
 
+def _audit_rejected(identity: dict, assessment_id: str, outcome: str) -> None:
+    """Commit an audit event for a record-bound scoring attempt refused after the assessment was read.
+
+    The action is fixed ("scoring.attempt") so a caller-supplied instrument id never becomes an audit action.
+    """
+    with db.transaction() as conn:
+        audit.append(conn, identity["sub"], "scoring.attempt", "assessment", assessment_id, outcome,
+                     org=identity["org"])
+
+
 @router.get("/instruments")
 def instruments(identity: dict = Depends(staff)) -> dict:
     """Licence register: implemented instruments (and whether active) and those not implemented, with reasons."""
@@ -39,16 +49,26 @@ async def score_into_assessment(
             identity["sub"], identity["org"], identity.get("roles", ()), assessment_id
         )
         if record["state"] != assessment_records.DRAFT:
+            _audit_rejected(identity, assessment_id, "rejected_state")
             raise HTTPException(status.HTTP_409_CONFLICT, "Scores can only be added to a draft assessment.")
         payload = record.get("payload")
         if not isinstance(payload, dict):
+            _audit_rejected(identity, assessment_id, "rejected_invalid_payload")
             raise HTTPException(status.HTTP_409_CONFLICT, "Assessment payload is not a valid object.")
-        history = payload.get("clinical_measure_results", [])
+        history = payload.get(assessment_records.MEASURE_RESULTS_KEY, [])
         if not isinstance(history, list):
+            _audit_rejected(identity, assessment_id, "rejected_invalid_history")
             raise HTTPException(status.HTTP_409_CONFLICT, "Assessment measure-result history is invalid.")
 
         # Check assessment visibility, ownership and draft state before instrument activation or scoring.
-        result = svc.score(instrument_id, body.get("responses"))
+        try:
+            result = svc.score(instrument_id, body.get("responses"))
+        except svc.InstrumentNotActive:
+            _audit_rejected(identity, assessment_id, "rejected_instrument_inactive")
+            raise
+        except svc.ScoringError:
+            _audit_rejected(identity, assessment_id, "rejected_invalid_responses")
+            raise
         entry = {
             "result_id": str(uuid.uuid4()),
             "instrument_id": instrument_id,
@@ -58,11 +78,12 @@ async def score_into_assessment(
             "scored_by": identity["sub"],
             "scored_at": audit.now(),
         }
-        payload["clinical_measure_results"] = [*history, entry]
+        payload[assessment_records.MEASURE_RESULTS_KEY] = [*history, entry]
         updated = assessment_records.update(
             identity["sub"], identity["org"], assessment_id, payload, record["revision"],
             audit_action=f"scoring.{instrument_id}",
-            audit_outcome="ok_complete" if result["complete"] else "ok_incomplete",
+            audit_outcome=assessment_records.SCORING_OK_OUTCOMES[0 if result["complete"] else 1],
+            measure_result=entry,
         )
     except svc.InstrumentNotActive as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
