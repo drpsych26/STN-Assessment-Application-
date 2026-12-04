@@ -194,6 +194,34 @@ void main() {
       });
     });
 
+    test("creates a synthetic client record", () async {
+      final transport = FakeTransport((r) => const ApiResponse(201, '{"id":"client-1"}'));
+      final result = await clientWith(transport).createClient(displayCode: "SYNTH-TEST-001");
+      expect(result["id"], "client-1");
+      final request = transport.requests.single;
+      expect(request.method, "POST");
+      expect(request.url.path, "/stn/v1/clients");
+      expect(request.headers["Authorization"], "Bearer synthetic-token");
+      expect(jsonDecode(request.body!), {"display_code": "SYNTH-TEST-001"});
+    });
+
+    test("updates a draft assessment with its revision", () async {
+      final transport = FakeTransport((r) => const ApiResponse(200, '{"revision":2}'));
+      final result = await clientWith(transport).updateAssessment(
+        assessmentId: "assessment-1",
+        revision: 1,
+        payload: {"synthetic_test": true, "answers": {"1": 0}},
+      );
+      expect(result["revision"], 2);
+      final request = transport.requests.single;
+      expect(request.method, "PUT");
+      expect(request.url.path, "/stn/v1/assessments/assessment-1");
+      expect(jsonDecode(request.body!), {
+        "revision": 1,
+        "payload": {"synthetic_test": true, "answers": {"1": 0}},
+      });
+    });
+
     test("GET requests carry no body", () async {
       final transport = FakeTransport((r) => const ApiResponse(200, "[]"));
       expect(await clientWith(transport).reviewQueue(), isEmpty);
