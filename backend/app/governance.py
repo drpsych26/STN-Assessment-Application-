@@ -22,7 +22,7 @@ with the admin or reviewer role approves it. Approval re-checks eligibility
 (period elapsed, no active hold, no unresolved safety escalation, no assessment
 submitted or in review) and then
 removes every payload (client record, assessment versions, notes, statements of
-correction) and the safety flag codes. Metadata rows stay as tombstones with disposed_at set, the executed
+correction, Rule 3A register free text) and the safety flag codes. Metadata rows stay as tombstones with disposed_at set, the executed
 disposal row records who, when and how many, and every step is audited. Disposed
 rows are final at the database level.
 """
@@ -33,7 +33,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from . import audit, db
+from . import audit, db, indirect_collection
 from .assessments import IN_REVIEW, SUBMITTED, InvalidInput, TransitionNotAllowed, _code
 from .store import RecordDisposed, RecordNotFound, client_row
 
@@ -374,6 +374,8 @@ def approve_disposal(actor: str, org: str, disposal_id: str) -> dict[str, Any]:
                     "UPDATE client_records SET ciphertext = ?, disposed_at = ? WHERE id = ? AND org_id = ?",
                     (b"", stamp, client_id, org),
                 )
+                # Rule 3A register free text (source agency, purpose, rationale); before any audit append.
+                rule3a_records = indirect_collection.dispose_for_client(conn, org, client_id, stamp)
                 statements = conn.execute(
                     "SELECT id FROM correction_statements WHERE client_id = ? AND org_id = ? AND disposed_at IS NULL",
                     (client_id, org),
@@ -385,6 +387,8 @@ def approve_disposal(actor: str, org: str, disposal_id: str) -> dict[str, Any]:
                 )
                 for statement in statements:
                     audit.append(conn, actor, "record.dispose", "correction_statement", statement["id"], "ok", org=org)
+                for rule3a_id in rule3a_records:
+                    audit.append(conn, actor, "record.dispose", "rule3a_collection", rule3a_id, "ok", org=org)
                 conn.execute(
                     "UPDATE disposals SET state = 'executed', decided_by = ?, decided_at = ?, assessments_disposed = ? "
                     "WHERE id = ? AND state = 'requested'",

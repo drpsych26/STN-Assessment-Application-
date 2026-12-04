@@ -14,7 +14,8 @@ rewritten, so a record that fails verification is skipped and audited, never
 "healed". Only ciphertext columns change: updated_at, workflow state and sign-off
 metadata are untouched (the database trigger on signed-off rows enforces this).
 Disposed records hold no ciphertext and are skipped. Statements of correction
-(app.privacy_requests) are covered as well.
+(app.privacy_requests) and the Rule 3A register's encrypted free text
+(app.indirect_collection) are covered as well.
 """
 from __future__ import annotations
 
@@ -27,13 +28,15 @@ from . import audit, db
 from .assessments import _aad as assessment_aad
 from .assessments import _note_aad, _payload
 from .crypto import decrypt_payload, encrypt_payload, key_id_of, key_provider, keyring
+from .indirect_collection import action_aad, collection_aad
 from .privacy_requests import statement_aad
 from .store import client_aad
 
 SYSTEM_ACTOR = "system:rekey"
 
 
-_TABLES = frozenset({"client_records", "assessments", "correction_statements"})
+_TABLES = frozenset({"client_records", "assessments", "correction_statements",
+                     "rule3a_collection_records", "rule3a_collection_actions"})
 
 
 def _rows(conn: db.Conn, table: str, org: str | None) -> list[dict[str, Any]]:
@@ -45,6 +48,19 @@ def _rows(conn: db.Conn, table: str, org: str | None) -> list[dict[str, Any]]:
         sql += " AND org_id = ?"
         params = (org,)
     return conn.execute(sql + " ORDER BY id", params).fetchall()
+
+
+def _rule3a_ciphertexts(conn: db.Conn, org: str | None) -> list[tuple[str, dict[str, Any], bytes, str]]:
+    """(column, row, associated data, table) for every live Rule 3A ciphertext."""
+    out: list[tuple[str, dict[str, Any], bytes, str]] = []
+    for row in _rows(conn, "rule3a_collection_records", org):
+        out.append(("detail_ciphertext", row, collection_aad(row["id"], row["org_id"], row["client_id"]),
+                    "rule3a_collection_records"))
+    for row in _rows(conn, "rule3a_collection_actions", org):
+        if row["rationale_ciphertext"] is not None:
+            out.append(("rationale_ciphertext", row, action_aad(row["id"], row["collection_id"]),
+                        "rule3a_collection_actions"))
+    return out
 
 
 def status(org: str | None) -> dict[str, Any]:
@@ -59,6 +75,8 @@ def status(org: str | None) -> dict[str, Any]:
                 counts[key_id_of(row["note_ciphertext"])] += 1
         for row in _rows(conn, "correction_statements", org):
             counts[key_id_of(row["statement_ciphertext"])] += 1
+        for column, row, _aad, _table in _rule3a_ciphertexts(conn, org):
+            counts[key_id_of(row[column])] += 1
     pending = sum(n for key_id, n in counts.items() if key_id != ring.active_id)
     return {
         "provider": key_provider().name,
@@ -134,6 +152,24 @@ def reencrypt(actor: str, org: str | None, limit: int = 500) -> dict[str, Any]:
             )
             done += 1
             audit.append(conn, actor, "key.reencrypt", "correction_statement", row["id"], "ok", org=row["org_id"])
+        for column, row, aad, table in _rule3a_ciphertexts(conn, org):
+            if done + failed >= limit:
+                break
+            if key_id_of(row[column]) == active:
+                continue
+            object_type = "rule3a_collection" if table == "rule3a_collection_records" else "rule3a_action"
+            try:
+                blob = encrypt_payload(decrypt_payload(row[column], aad), aad)
+            except Exception:  # noqa: BLE001 - integrity or key failure: skip and audit
+                failed += 1
+                audit.append(conn, actor, "key.reencrypt", object_type, row["id"], "integrity_failure",
+                             org=row["org_id"])
+                continue
+            # table and column come from _rule3a_ciphertexts only, never from the caller
+            conn.execute(f"UPDATE {table} SET {column} = ? WHERE id = ? AND {column} = ?",
+                         (blob, row["id"], row[column]))
+            done += 1
+            audit.append(conn, actor, "key.reencrypt", object_type, row["id"], "ok", org=row["org_id"])
     remaining = status(org)["pending_reencryption"]
     return {"active_key_id": active, "reencrypted": done, "failed": failed, "remaining": remaining}
 
@@ -160,6 +196,12 @@ def verify_decrypt(org: str | None) -> dict[str, Any]:
             checked += 1
             try:
                 decrypt_payload(row["statement_ciphertext"], statement_aad(row["id"], row["client_id"]))
+            except Exception:  # noqa: BLE001
+                failed += 1
+        for column, row, aad, _table in _rule3a_ciphertexts(conn, org):
+            checked += 1
+            try:
+                decrypt_payload(row[column], aad)
             except Exception:  # noqa: BLE001
                 failed += 1
     return {"records_checked": checked, "failed": failed, "ok": failed == 0}

@@ -14,6 +14,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query, Request, status
 
 from . import accounts
+from . import indirect_collection as rule3a
 from . import privacy_requests as privacy
 from . import review_assignment as assignment
 from .assessment_routes import _call
@@ -115,6 +116,44 @@ def access_review(inactive_after_days: int | None = Query(None, ge=1, le=3650),
     """Periodic access review: status, roles last presented and last activity per registered subject."""
     return _call(accounts.access_review, identity["sub"], identity["org"], inactive_after_days)
 
+
+
+# --------------------------------------------------------------------------- HIPC Rule 3A indirect collection register
+
+@admin_router.post("/rule3a/collections", status_code=status.HTTP_201_CREATED)
+async def create_rule3a_collection(request: Request, identity: dict = Depends(admin)) -> dict:
+    """Record metadata for indirect health-information collection; no clinical payload."""
+    body = await _payload(request)
+    return _call(rule3a.create_record, identity["sub"], identity["org"], body)
+
+
+@admin_router.get("/rule3a/collections")
+def list_rule3a_collections(client_id: str | None = Query(None), identity: dict = Depends(admin)) -> list[dict]:
+    return _call(rule3a.list_records, identity["sub"], identity["org"], client_id)
+
+
+@admin_router.post("/rule3a/collections/{collection_id}/notice")
+async def record_rule3a_notice(collection_id: str, request: Request, identity: dict = Depends(admin)) -> dict:
+    body = await _payload(request)
+    return _call(rule3a.record_notice, identity["sub"], identity["org"], collection_id,
+                 body.get("notice_date"), body.get("method"), body.get("evidence_ref"))
+
+
+@admin_router.post("/rule3a/collections/{collection_id}/exception-proposals", status_code=status.HTTP_201_CREATED)
+async def propose_rule3a_exception(collection_id: str, request: Request, identity: dict = Depends(admin)) -> dict:
+    """Propose, but do not legally determine, an exception. A different admin must decide."""
+    body = await _payload(request)
+    return _call(rule3a.propose_exception, identity["sub"], identity["org"], collection_id,
+                 body.get("exception_code"), body.get("rationale"), body.get("evidence_ref"))
+
+
+@admin_router.post("/rule3a/collections/{collection_id}/exception-proposals/{proposal_id}/decision")
+async def decide_rule3a_exception(collection_id: str, proposal_id: str, request: Request,
+                                  identity: dict = Depends(admin)) -> dict:
+    """Second-person decision record; legal validity remains for privacy/legal review."""
+    body = await _payload(request)
+    return _call(rule3a.decide_exception, identity["sub"], identity["org"], collection_id, proposal_id,
+                 body.get("decision"), body.get("rationale"), body.get("evidence_ref"))
 
 # --------------------------------------------------------------------------- privacy requests
 
