@@ -162,6 +162,35 @@
         ]
       }
     },
+    "/v1/clients/synthetic-uat": {
+      "post": {
+        "tags": [
+          "client-records"
+        ],
+        "summary": "Create Synthetic Uat Client Record",
+        "description": "Create a strictly synthetic UAT record; unavailable in production.",
+        "operationId": "create_synthetic_uat_client_record_v1_clients_synthetic_uat_post",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Create Synthetic Uat Client Record V1 Clients Synthetic Uat Post"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/clients/{record_id}": {
       "get": {
         "tags": [

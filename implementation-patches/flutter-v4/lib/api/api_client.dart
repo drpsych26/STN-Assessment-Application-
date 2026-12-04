@@ -49,6 +49,15 @@ class ApiClient {
   Future<Map<String, dynamic>> assessment(String id) async =>
       _object(await _call("GET", ["v1", "assessments", id]));
 
+  /// Creates a strictly synthetic UAT client record through the API.
+  ///
+  /// The server accepts only the fixed synthetic payload, marks the record as
+  /// synthetic, refuses later updates, and hides this route in production.
+  Future<Map<String, dynamic>> createSyntheticUatClientRecord(
+    Map<String, Object?> payload,
+  ) async =>
+      _object(await _call("POST", ["v1", "clients", "synthetic-uat"], payload));
+
   Future<Map<String, dynamic>> createAssessment({
     required String clientId,
     required String formId,

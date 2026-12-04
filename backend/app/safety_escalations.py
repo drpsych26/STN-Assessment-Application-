@@ -146,11 +146,20 @@ def _ident(value: Any, name: str, required: bool = True) -> str | None:
     return value
 
 
-def _client_exists(conn: db.Conn, org: str, client_id: str) -> bool:
-    row = conn.execute(
-        "SELECT id FROM client_records WHERE id = ? AND org_id = ? AND disposed_at IS NULL", (client_id, org)
+SYNTHETIC_ESCALATION_DETAIL = (
+    "This is a synthetic UAT record, not a real client. Safety escalations cannot be opened for it."
+)
+
+
+def _client(conn: db.Conn, org: str, client_id: str) -> dict[str, Any] | None:
+    return conn.execute(
+        "SELECT id, is_synthetic FROM client_records WHERE id = ? AND org_id = ? AND disposed_at IS NULL",
+        (client_id, org),
     ).fetchone()
-    return row is not None
+
+
+def _client_exists(conn: db.Conn, org: str, client_id: str) -> bool:
+    return _client(conn, org, client_id) is not None
 
 
 def _assessment_of_client(conn: db.Conn, org: str, client_id: str, assessment_id: str) -> bool:
@@ -263,8 +272,11 @@ def open_escalation(actor: str, org: str, body: dict[str, Any], roles: Any = ())
     result: dict[str, Any] | None = None
     escalation_id = str(uuid.uuid4())
     with db.transaction() as conn:
-        if not _client_exists(conn, org, client_id):
+        target = _client(conn, org, client_id)
+        if target is None:
             error, outcome = EscalationNotFound(client_id), "denied_or_missing"
+        elif target["is_synthetic"]:
+            error, outcome = EscalationStateConflict(SYNTHETIC_ESCALATION_DETAIL), "rejected_synthetic"
         elif assessment_id is not None and not _assessment_of_client(conn, org, client_id, assessment_id):
             error, outcome = EscalationNotFound(assessment_id), "denied_or_missing"
         elif not _can_access(conn, actor, org, client_id, assessment_id, roles):

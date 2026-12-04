@@ -22,6 +22,9 @@ class _ClinicianHomeScreenState extends State<ClinicianHomeScreen> {
   final _reference = TextEditingController();
   final _clientId = TextEditingController();
   final _initialAssessmentId = TextEditingController();
+  final _syntheticClientId = TextEditingController();
+  bool _creatingSyntheticClient = false;
+  String? _createdSyntheticClientRecordId;
 
   @override
   void initState() {
@@ -34,6 +37,7 @@ class _ClinicianHomeScreenState extends State<ClinicianHomeScreen> {
     _reference.dispose();
     _clientId.dispose();
     _initialAssessmentId.dispose();
+    _syntheticClientId.dispose();
     super.dispose();
   }
 
@@ -54,6 +58,43 @@ class _ClinicianHomeScreenState extends State<ClinicianHomeScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _createSyntheticClientRecord() async {
+    final syntheticId = _syntheticClientId.text.trim().toUpperCase();
+    if (!RegExp(r"^SYNTH-[A-Z0-9-]{3,40}$").hasMatch(syntheticId)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Use a synthetic test ID such as SYNTH-UAT-001. Real client identifiers are not accepted."),
+        ),
+      );
+      return;
+    }
+    setState(() {
+      _creatingSyntheticClient = true;
+      _createdSyntheticClientRecordId = null;
+    });
+    try {
+      final result = await widget.services.client.createSyntheticUatClientRecord({
+        "record_type": "synthetic_uat_client",
+        "synthetic_case_id": syntheticId,
+        "data_classification": "synthetic",
+        "purpose": "private_uat",
+      });
+      if (!mounted) return;
+      final recordId = "${result["id"]}";
+      setState(() => _createdSyntheticClientRecordId = recordId);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Synthetic client record created. No personal or clinical information was collected.")),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    } finally {
+      if (mounted) setState(() => _creatingSyntheticClient = false);
+    }
   }
 
   Future<void> _startFormulation() async {
@@ -172,7 +213,41 @@ class _ClinicianHomeScreenState extends State<ClinicianHomeScreen> {
                     ),
                   ),
                 ),
-              if (roles.contains("clinician"))
+              if (roles.contains("clinician")) ...[
+                if (widget.services.syntheticUatEnabled)
+                  Card(
+                    key: const ValueKey("synthetic-uat-card"),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text("Create synthetic UAT client record"),
+                          const SizedBox(height: 4),
+                          const Text("Private testing only. This creates an encrypted server-side test record. Do not enter real names, dates of birth, NHI numbers or clinical information."),
+                          TextField(
+                            controller: _syntheticClientId,
+                            textCapitalization: TextCapitalization.characters,
+                            decoration: const InputDecoration(
+                              labelText: "Synthetic case ID",
+                              hintText: "SYNTH-UAT-001",
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          OutlinedButton(
+                            key: const ValueKey("create-synthetic-client-record"),
+                            onPressed: _creatingSyntheticClient ? null : _createSyntheticClientRecord,
+                            child: Text(_creatingSyntheticClient ? "Creating…" : "Create synthetic client record"),
+                          ),
+                          if (_createdSyntheticClientRecordId != null)
+                            SelectableText(
+                              "SYNTHETIC test record ID (not a real client): $_createdSyntheticClientRecordId",
+                              key: const ValueKey("synthetic-record-id"),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -201,6 +276,7 @@ class _ClinicianHomeScreenState extends State<ClinicianHomeScreen> {
                     ),
                   ),
                 ),
+              ],
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
