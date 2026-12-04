@@ -27,6 +27,12 @@ Rules enforced here and covered by tests:
   records behave exactly like missing ones.
 - Reads of submitted, in-review, returned or signed-off work re-check the stored
   content hash, so an older ciphertext replayed into the row is detected.
+- Screening results under MEASURE_RESULTS_KEY are written only by the scoring route
+  (app.scoring_routes). A client edit must carry them unchanged: altering, removing or
+  adding an entry is rejected. Each entry's SHA-256 goes into its scoring.<instrument>
+  audit event, and submit refuses entries without a matching event (this version or an
+  ancestor it amends). Review flags in verified results become safety flags at submit,
+  in addition to any the client supplies, so they cannot be omitted.
 - Disposed records (app.governance) keep metadata only; payload access, edits and
   transitions raise RecordDisposed.
 - Export: only signed-off work, by its author (clinician) or the reviewer who
@@ -64,6 +70,9 @@ MAX_NOTE_CHARS = 4000
 EXPORT_FORMAT = "stn-assessment-export/1"
 HASHED_STATES = frozenset({SUBMITTED, IN_REVIEW, RETURNED, SIGNED_OFF})
 ASSIGNMENT_REQUIRED_ENV = "STN_REVIEW_ASSIGNMENT_REQUIRED"
+MEASURE_RESULTS_KEY = "clinical_measure_results"
+DERIVED_FLAG_OUTCOME = "ok_derived_from_measure_result"
+SCORING_OK_OUTCOMES = ("ok_complete", "ok_incomplete")
 
 
 class AssessmentNotFound(LookupError):
@@ -116,9 +125,54 @@ class InvalidInput(ValueError):
     """Request data failed validation."""
 
 
+class MeasureResultsImmutable(TransitionNotAllowed):
+    """A client edit tried to change, remove or add server-scored measure results."""
+
+
+class MeasureResultUnverified(TransitionNotAllowed):
+    """A stored measure result has no matching scoring audit event."""
+
+
 def content_hash(payload: dict[str, Any]) -> str:
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _measure_results(payload: dict[str, Any]) -> Any:
+    return payload.get(MEASURE_RESULTS_KEY, [])
+
+
+def _verify_measure_results(conn: db.Conn, org: str, row: dict[str, Any], payload: dict[str, Any]) -> list[str]:
+    """Check every stored result against its scoring audit hash; return the review flags they carry.
+
+    A result is accepted when a successful scoring.<instrument> event for this assessment, or for an
+    ancestor version it amends, recorded the SHA-256 of exactly this entry. Anything else fails closed.
+    """
+    results = _measure_results(payload)
+    if not isinstance(results, list):
+        raise MeasureResultUnverified("Assessment measure-result history is invalid.")
+    lineage: list[str] = []
+    current: dict[str, Any] | None = row
+    while current is not None and current["id"] not in lineage:
+        lineage.append(current["id"])
+        current = _load(conn, current["parent_id"], org) if current["parent_id"] else None
+    flags: set[str] = set()
+    for entry in results:
+        instrument = entry.get("instrument_id") if isinstance(entry, dict) else None
+        if not isinstance(instrument, str) or not _CODE.match(instrument):
+            raise MeasureResultUnverified("A measure result was not written by the scoring service.")
+        marks = ", ".join("?" for _ in lineage)
+        match = conn.execute(
+            f"SELECT 1 AS x FROM audit_events WHERE org_id = ? AND action = ? AND object_type = 'assessment' "
+            f"AND record_id IN ({marks}) AND outcome IN (?, ?) AND content_hash = ? LIMIT 1",
+            (org, f"scoring.{instrument}", *lineage, *SCORING_OK_OUTCOMES, content_hash(entry)),
+        ).fetchone()
+        if match is None:
+            raise MeasureResultUnverified("A measure result was not written by the scoring service.")
+        result = entry.get("result")
+        for code in (result.get("flags", []) if isinstance(result, dict) else []):
+            flags.add(_code(code, "measure result flag"))
+    return sorted(flags)
 
 
 def _aad(assessment_id: str, author: str) -> bytes:
@@ -283,31 +337,64 @@ def read(actor: str, org: str, roles: Iterable[str], assessment_id: str) -> dict
     return _finish(error, result)
 
 
-def update(actor: str, org: str, assessment_id: str, payload: dict[str, Any], revision: Any) -> dict[str, Any]:
+def update(actor: str, org: str, assessment_id: str, payload: dict[str, Any], revision: Any, *,
+           audit_action: str | None = None, audit_outcome: str | None = None,
+           measure_result: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Replace a draft's payload. Stored measure results must be carried unchanged.
+
+    Only the scoring route passes measure_result: the one new entry it appends. Its SHA-256 is
+    recorded in the audit_action event so submit can verify it later.
+    """
     if not isinstance(revision, int) or isinstance(revision, bool):
         raise InvalidInput("revision must be an integer.")
+    if measure_result is not None and audit_action is None:
+        raise InvalidInput("audit_action is required when measure_result is supplied.")
     db.dialect()
     blob = encrypt_payload(payload, _aad(assessment_id, actor))
     error: Exception | None = None
     row: dict[str, Any] | None = None
     with db.transaction() as conn:
-        changed = conn.execute(
-            "UPDATE assessments SET ciphertext = ?, revision = revision + 1, updated_at = ? "
-            "WHERE id = ? AND org_id = ? AND author_sub = ? AND state = ? AND revision = ? AND disposed_at IS NULL",
-            (blob, audit.now(), assessment_id, org, actor, DRAFT, revision),
-        ).rowcount
-        row = _load(conn, assessment_id, org)
-        if changed:
-            outcome = "ok"
-        elif row is None or row["author_sub"] != actor:
-            error, outcome = AssessmentNotFound(assessment_id), "denied_or_missing"
-        elif row["disposed_at"] is not None:
-            error, outcome = RecordDisposed(assessment_id), "rejected_disposed"
-        elif row["state"] != DRAFT:
-            error, outcome = TransitionNotAllowed("Only draft assessments can be edited."), "rejected_state"
+        changed = 0
+        current = _load(conn, assessment_id, org)
+        if (current is not None and current["author_sub"] == actor and current["state"] == DRAFT
+                and current["disposed_at"] is None and current["revision"] == revision):
+            try:
+                stored = _measure_results(decrypt_payload(current["ciphertext"], _aad(assessment_id, actor)))
+            except Exception as exc:
+                error, outcome = exc, "integrity_failure"
+            else:
+                expected = stored if measure_result is None else [*stored, measure_result]
+                if not isinstance(stored, list) or _measure_results(payload) != expected:
+                    error = MeasureResultsImmutable(
+                        "Screening results are written by the scoring service and cannot be changed, "
+                        "removed or added in an edit; resend them unchanged."
+                    )
+                    outcome = "rejected_measure_results"
+        if error is None:
+            changed = conn.execute(
+                "UPDATE assessments SET ciphertext = ?, revision = revision + 1, updated_at = ? "
+                "WHERE id = ? AND org_id = ? AND author_sub = ? AND state = ? AND revision = ? AND disposed_at IS NULL",
+                (blob, audit.now(), assessment_id, org, actor, DRAFT, revision),
+            ).rowcount
+            row = _load(conn, assessment_id, org)
+            if changed:
+                outcome = "ok"
+            elif row is None or row["author_sub"] != actor:
+                error, outcome = AssessmentNotFound(assessment_id), "denied_or_missing"
+            elif row["disposed_at"] is not None:
+                error, outcome = RecordDisposed(assessment_id), "rejected_disposed"
+            elif row["state"] != DRAFT:
+                error, outcome = TransitionNotAllowed("Only draft assessments can be edited."), "rejected_state"
+            else:
+                error, outcome = RevisionConflict("The assessment changed; reload and retry."), "rejected_revision"
         else:
-            error, outcome = RevisionConflict("The assessment changed; reload and retry."), "rejected_revision"
+            row = current
         audit.append(conn, actor, "assessment.edit", "assessment", assessment_id, outcome, org=org)
+        if changed and audit_action is not None:
+            if not audit_outcome:
+                raise InvalidInput("audit_outcome is required when audit_action is supplied.")
+            audit.append(conn, actor, audit_action, "assessment", assessment_id, audit_outcome, org=org,
+                         content_hash=content_hash(measure_result) if measure_result is not None else None)
     return _finish(error, row and _meta(row))
 
 
@@ -350,7 +437,12 @@ def submit(actor: str, org: str, assessment_id: str, safety_flags: Any) -> dict[
             error, outcome = TransitionNotAllowed(f"Cannot submit from state '{row['state']}'."), "rejected_state"
         else:
             try:
-                digest = content_hash(decrypt_payload(row["ciphertext"], _aad(assessment_id, actor)))
+                stored_payload = decrypt_payload(row["ciphertext"], _aad(assessment_id, actor))
+                digest = content_hash(stored_payload)
+                derived = _verify_measure_results(conn, org, row, stored_payload)
+            except (MeasureResultUnverified, InvalidInput) as exc:
+                error = MeasureResultUnverified(str(exc))
+                outcome = "rejected_unverified_measure_result"
             except Exception as exc:
                 error, outcome = exc, "integrity_failure"
             else:
@@ -370,14 +462,16 @@ def submit(actor: str, org: str, assessment_id: str, safety_flags: Any) -> dict[
                         "WHERE id = ? AND ended_at IS NULL",
                         (actor, stamp, old["id"]),
                     )
-                for code in codes:
+                # Review flags from verified screening results are raised whether or not the client sent them.
+                for code in sorted(set(codes) | set(derived)):
                     flag_id = str(uuid.uuid4())
                     conn.execute(
                         "INSERT INTO safety_flags (id, assessment_id, submission, code, raised_by, raised_at) "
                         "VALUES (?, ?, ?, ?, ?, ?)",
                         (flag_id, assessment_id, submission, code, actor, stamp),
                     )
-                    audit.append(conn, actor, "safety_flag.raise", "safety_flag", flag_id, "ok", org=org)
+                    flag_outcome = DERIVED_FLAG_OUTCOME if code in derived and code not in codes else "ok"
+                    audit.append(conn, actor, "safety_flag.raise", "safety_flag", flag_id, flag_outcome, org=org)
                 outcome = "ok"
         audit.append(conn, actor, "assessment.submit", "assessment", assessment_id, outcome, org=org)
         row = _load(conn, assessment_id, org)
