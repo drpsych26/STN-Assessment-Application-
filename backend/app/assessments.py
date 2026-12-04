@@ -163,7 +163,7 @@ def _verify_measure_results(conn: db.Conn, org: str, row: dict[str, Any], payloa
             raise MeasureResultUnverified("A measure result was not written by the scoring service.")
         marks = ", ".join("?" for _ in lineage)
         match = conn.execute(
-            f"SELECT 1 AS x FROM audit_events WHERE org_id = ? AND action = ? AND object_type = 'assessment' "
+            f"SELECT 1 AS x FROM audit_events WHERE org_id = ? AND action = ? AND object_type = 'assessment' "  # nosec B608 - placeholders and fixed text only; values are bound
             f"AND record_id IN ({marks}) AND outcome IN (?, ?) AND content_hash = ? LIMIT 1",
             (org, f"scoring.{instrument}", *lineage, *SCORING_OK_OUTCOMES, content_hash(entry)),
         ).fetchone()

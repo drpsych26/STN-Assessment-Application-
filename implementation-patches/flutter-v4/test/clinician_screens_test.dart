@@ -9,6 +9,7 @@ import "package:supportive_therapy_network/api/oidc.dart";
 import "package:supportive_therapy_network/api/token_store.dart";
 import "package:supportive_therapy_network/api/transport.dart";
 import "package:supportive_therapy_network/screens/clinician/clinician_services.dart";
+import "package:supportive_therapy_network/screens/clinician/synthetic_initial_intake_screen.dart";
 import "package:supportive_therapy_network/screens/home_screen.dart";
 
 const ready = ApiConfig(
@@ -222,7 +223,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey("clinician-sign-in-button")));
     await tester.pumpAndSettle();
     final signedInLabel = find.text("Signed in as rev-1");
-    await tester.scrollUntilVisible(signedInLabel, 300);
+    await tester.scrollUntilVisible(signedInLabel, 300, scrollable: find.byType(Scrollable).first);
     expect(signedInLabel, findsOneWidget);
     expect(find.textContaining("Organisation: org-synthetic-1"), findsOneWidget);
 
@@ -261,9 +262,11 @@ void main() {
 
   testWidgets("synthetic initial intake rejects real IDs and saves through the API", (tester) async {
     final api = _FakeApi();
+    final services = _services(ready, api);
+    await services.auth.signIn();
     await _pumpHome(
       tester,
-      SyntheticInitialIntakeScreen(services: _services(ready, api)),
+      SyntheticInitialIntakeScreen(services: services),
     );
 
     await tester.enterText(
@@ -291,19 +294,24 @@ void main() {
     await tester.tap(save);
     await tester.pumpAndSettle();
     expect(api.calls, isEmpty, reason: "real client identifiers must be rejected before any API write");
+    // Let the rejection SnackBar close; it otherwise covers the Save button.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.byKey(const ValueKey("synthetic-case-code")));
+    await tester.scrollUntilVisible(find.byKey(const ValueKey("synthetic-case-code")), -400, scrollable: find.byType(Scrollable).first);
     await tester.enterText(
       find.byKey(const ValueKey("synthetic-case-code")),
       "SYNTH-TEST-001",
     );
-    await tester.ensureVisible(save);
+    await tester.scrollUntilVisible(save, 400, scrollable: find.byType(Scrollable).first);
     await tester.tap(save);
     await tester.pumpAndSettle();
 
     expect(api.calls, contains("POST /v1/clients"));
     expect(api.calls, contains("POST /v1/assessments"));
-    expect(find.textContaining("API assessment: assessment-synthetic-1"), findsOneWidget);
+    final apiLabel = find.textContaining("API assessment: assessment-synthetic-1");
+    await tester.scrollUntilVisible(apiLabel, -400, scrollable: find.byType(Scrollable).first);
+    expect(apiLabel, findsOneWidget);
     expect(find.text("Client full name"), findsNothing);
     expect(find.text("Date of birth"), findsNothing);
     expect(find.text("NHI number"), findsNothing);

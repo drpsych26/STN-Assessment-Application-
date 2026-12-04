@@ -166,7 +166,7 @@ def reencrypt(actor: str, org: str | None, limit: int = 500) -> dict[str, Any]:
                              org=row["org_id"])
                 continue
             # table and column come from _rule3a_ciphertexts only, never from the caller
-            conn.execute(f"UPDATE {table} SET {column} = ? WHERE id = ? AND {column} = ?",
+            conn.execute(f"UPDATE {table} SET {column} = ? WHERE id = ? AND {column} = ?",  # nosec B608 - table/column from _rule3a_ciphertexts only; values are bound
                          (blob, row["id"], row[column]))
             done += 1
             audit.append(conn, actor, "key.reencrypt", object_type, row["id"], "ok", org=row["org_id"])

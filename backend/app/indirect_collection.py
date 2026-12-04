@@ -131,7 +131,7 @@ def _evidence_ref(value: Any) -> str | None:
 
 
 def _record(conn: db.Conn, collection_id: str, org: str, *, lock: bool = False) -> dict[str, Any] | None:
-    sql = f"SELECT {_COLUMNS} FROM rule3a_collection_records WHERE id = ? AND org_id = ?"
+    sql = f"SELECT {_COLUMNS} FROM rule3a_collection_records WHERE id = ? AND org_id = ?"  # nosec B608 - fixed column list; values are bound
     if lock and conn.kind == "postgres":  # SQLite: BEGIN IMMEDIATE already holds the write lock
         sql += " FOR UPDATE"
     return conn.execute(sql, (collection_id, org)).fetchone()
@@ -139,7 +139,7 @@ def _record(conn: db.Conn, collection_id: str, org: str, *, lock: bool = False) 
 
 def _actions(conn: db.Conn, collection_id: str, org: str) -> list[dict[str, Any]]:
     return conn.execute(
-        f"SELECT {_ACTION_COLUMNS} FROM rule3a_collection_actions "
+        f"SELECT {_ACTION_COLUMNS} FROM rule3a_collection_actions "  # nosec B608 - fixed column list; values are bound
         "WHERE collection_id = ? AND org_id = ? ORDER BY created_at, id",
         (collection_id, org),
     ).fetchall()
@@ -259,7 +259,7 @@ def create_record(actor: str, org: str, payload: dict[str, Any]) -> dict[str, An
 
 def list_records(actor: str, org: str, client_id: str | None = None) -> list[dict[str, Any]]:
     with db.transaction() as conn:
-        sql = f"SELECT {_COLUMNS} FROM rule3a_collection_records WHERE org_id = ?"
+        sql = f"SELECT {_COLUMNS} FROM rule3a_collection_records WHERE org_id = ?"  # nosec B608 - fixed column list; values are bound
         params: list[Any] = [org]
         if client_id:
             sql += " AND client_id = ?"
