@@ -9,13 +9,29 @@ Rules (enforced here and by the schema; covered by tests/test_safety_escalations
 - Clinical staff (clinician or reviewer role) open, acknowledge and resolve. Admins see the
   monitoring queue (identifiers, codes and times only) but cannot act: administrative
   privilege is not clinical authority.
+- Case access (see, open, acknowledge, take over, resolve) is limited to: the client record's
+  owning clinician; the reviewer assigned to the linked active or signed-off review; the
+  clinician who currently owns the escalation (acknowledged or took it over), who keeps access
+  even if the linked review is reassigned; and subjects listed in STN_SAFETY_NOTIFY_SUBJECTS
+  (the on-call roster) who also hold a clinical role. The roster is the same list that is
+  notified, so anyone told about a case can act on it when the owner is off shift. Other
+  clinicians in the organisation do not get access. A roster member who is an admin without a
+  clinical role is still excluded. Roster membership is an engineering default pending D-SAFE-01.
 - Severity is one of four tiers (routine_monitoring, increased_concern, urgent_assessment,
   immediate_emergency) and is fixed once opened. If concern rises, open a new escalation at
   the higher tier; the earlier one stays on record.
 - Acknowledging makes the acknowledging clinician the owner. Ownership can be taken over by
   another clinical user (handover); every change is audited.
 - Resolution needs an acknowledged escalation, a coded outcome and a documentation reference:
-  an assessment of the same client in the same organisation. Free text is not accepted.
+  a signed-off assessment of the same client in the same organisation, signed off at or after
+  the escalation was opened (older documentation cannot close a newer concern). The assessment
+  id and its content hash are stored on the resolution record and the hash on the audit event.
+  Free text is not accepted.
+  TODO(D-SAFE-07, clinical decision, do not change in engineering): requiring an independently
+  signed-off assessment means a crisis case for a new client, or one where no reviewer is
+  available, cannot be closed until a second clinician signs documentation off. The clinical
+  lead must decide what documentation may close an escalation without an independent sign-off
+  (for example, a contemporaneous clinician-authored record). Until decided, the stricter rule stays.
 - Resolved escalations are final. Rows are never deleted (schema triggers).
 - The acknowledgement deadline is snapshotted when an escalation is opened and persisted.
   Changing STN_SAFETY_ACK_MINUTES later does not rewrite historical deadlines.
@@ -45,6 +61,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from . import audit, db, notifications
+from .rbac import CLINICAL_ROLES
 
 SEVERITIES = ("routine_monitoring", "increased_concern", "urgent_assessment", "immediate_emergency")
 SOURCES = frozenset({"assessment_item", "safety_flag", "clinician_report", "client_contact", "third_party_report"})
@@ -144,6 +161,66 @@ def _assessment_of_client(conn: db.Conn, org: str, client_id: str, assessment_id
     return row is not None
 
 
+def _roster() -> frozenset[str]:
+    return frozenset(s.strip() for s in os.getenv(NOTIFY_ENV, "").split(",") if s.strip())
+
+
+def _on_call_clinician(actor: str, roles: Any) -> bool:
+    """A subject on the configured safety roster who also holds a clinical role (never admin alone)."""
+    return actor in _roster() and bool(set(roles or ()) & CLINICAL_ROLES)
+
+
+def _can_access(conn: db.Conn, actor: str, org: str, client_id: str, assessment_id: str | None,
+                roles: Any = (), case_owner: str | None = None) -> bool:
+    """Case-level access: owning clinician, the escalation's current owner, an on-call roster
+    clinician, or the reviewer assigned to the linked active or signed-off review."""
+    client = conn.execute(
+        "SELECT owner_sub, disposed_at FROM client_records WHERE id = ? AND org_id = ?",
+        (client_id, org),
+    ).fetchone()
+    if client is None or client["disposed_at"] is not None:
+        return False
+    if client["owner_sub"] == actor:
+        return True
+    if case_owner is not None and case_owner == actor:
+        return True
+    if _on_call_clinician(actor, roles):
+        return True
+    if assessment_id is None:
+        return False
+    assessment = conn.execute(
+        "SELECT reviewer_sub, state, client_id, disposed_at FROM assessments WHERE id = ? AND org_id = ?",
+        (assessment_id, org),
+    ).fetchone()
+    return bool(assessment is not None and assessment["client_id"] == client_id
+        and assessment["disposed_at"] is None and assessment["reviewer_sub"] == actor
+        and assessment["state"] in {"in_review", "signed_off"})
+
+
+def _case_access(conn: db.Conn, actor: str, org: str, row: dict[str, Any], roles: Any) -> bool:
+    return _can_access(conn, actor, org, row["client_id"], row["assessment_id"], roles, row.get("owner_sub"))
+
+
+def _instant(value: str) -> datetime:
+    stamp = datetime.fromisoformat(value)
+    return stamp if stamp.tzinfo is not None else stamp.replace(tzinfo=timezone.utc)
+
+
+def _resolution_evidence(conn: db.Conn, org: str, client_id: str, assessment_id: str,
+                         opened_at: str) -> str | None:
+    """Content hash of a signed-off assessment of this client signed off at or after opening, else None."""
+    row = conn.execute(
+        "SELECT state, signed_off_by, signed_off_at, content_hash FROM assessments "
+        "WHERE id = ? AND org_id = ? AND client_id = ? AND disposed_at IS NULL",
+        (assessment_id, org, client_id),
+    ).fetchone()
+    if row is None or row["state"] != "signed_off" or not row["signed_off_by"] or not row["signed_off_at"]:
+        return None
+    if not row["content_hash"] or _instant(row["signed_off_at"]) < _instant(opened_at):
+        return None
+    return row["content_hash"]
+
+
 def _load(conn: db.Conn, org: str, escalation_id: str) -> dict[str, Any] | None:
     return conn.execute(
         "SELECT * FROM safety_escalations WHERE id = ? AND org_id = ?", (escalation_id, org)
@@ -164,6 +241,7 @@ def _view(row: dict[str, Any], now: datetime | None = None) -> dict[str, Any]:
         "id", "client_id", "assessment_id", "source", "severity", "status", "opened_by", "opened_at",
         "owner_sub", "acknowledged_at", "resolved_by", "resolved_at", "resolution_code", "documentation_ref",
     )}
+    out["documentation_hash"] = row.get("documentation_hash")
     out["acknowledge_by"] = deadline.isoformat()
     out["overdue"] = row["status"] == "open" and now > deadline
     return out
@@ -175,7 +253,7 @@ def _finish(error: Exception | None, result: Any) -> Any:
     return result
 
 
-def open_escalation(actor: str, org: str, body: dict[str, Any]) -> dict[str, Any]:
+def open_escalation(actor: str, org: str, body: dict[str, Any], roles: Any = ()) -> dict[str, Any]:
     client_id = _ident(body.get("client_id"), "client_id")
     assessment_id = _ident(body.get("assessment_id"), "assessment_id", required=False)
     source = _choice(body.get("source"), SOURCES, "source")
@@ -189,6 +267,8 @@ def open_escalation(actor: str, org: str, body: dict[str, Any]) -> dict[str, Any
             error, outcome = EscalationNotFound(client_id), "denied_or_missing"
         elif assessment_id is not None and not _assessment_of_client(conn, org, client_id, assessment_id):
             error, outcome = EscalationNotFound(assessment_id), "denied_or_missing"
+        elif not _can_access(conn, actor, org, client_id, assessment_id, roles):
+            error, outcome = EscalationNotFound(client_id), "denied_or_missing"
         else:
             error, outcome = None, "ok"
             stamp = audit.now()
@@ -207,13 +287,16 @@ def open_escalation(actor: str, org: str, body: dict[str, Any]) -> dict[str, Any
     return _finish(error, result)
 
 
-def acknowledge(actor: str, org: str, escalation_id: str) -> dict[str, Any]:
-    """First acknowledgement takes ownership; on an acknowledged escalation it is a handover."""
+def acknowledge(actor: str, org: str, escalation_id: str, roles: Any = ()) -> dict[str, Any]:
+    """First acknowledgement takes ownership; on an acknowledged escalation it is a handover.
+
+    Handover is audited as safety_escalation.handover by the new owner; the sequence of
+    acknowledge/handover events on the escalation is its full ownership history."""
     result: dict[str, Any] | None = None
     with db.transaction() as conn:
         row = _load(conn, org, escalation_id)
         action = "safety_escalation.acknowledge"
-        if row is None:
+        if row is None or not _case_access(conn, actor, org, row, roles):
             error, outcome = EscalationNotFound(escalation_id), "denied_or_missing"
         elif row["status"] == "resolved":
             error, outcome = EscalationStateConflict("This escalation is resolved."), "rejected_state"
@@ -239,48 +322,60 @@ def acknowledge(actor: str, org: str, escalation_id: str) -> dict[str, Any]:
     return _finish(error, result)
 
 
-def resolve(actor: str, org: str, escalation_id: str, body: dict[str, Any]) -> dict[str, Any]:
+def resolve(actor: str, org: str, escalation_id: str, body: dict[str, Any], roles: Any = ()) -> dict[str, Any]:
     code = _choice(body.get("resolution_code"), RESOLUTION_CODES, "resolution_code")
     doc_ref = _ident(body.get("documentation_ref"), "documentation_ref")
     result: dict[str, Any] | None = None
+    evidence: str | None = None
     with db.transaction() as conn:
         row = _load(conn, org, escalation_id)
-        if row is None:
+        if row is None or not _case_access(conn, actor, org, row, roles):
             error, outcome = EscalationNotFound(escalation_id), "denied_or_missing"
         elif row["status"] != "acknowledged":
             error = EscalationStateConflict("An escalation must be acknowledged (owned) before it is resolved.")
             outcome = "rejected_state"
-        elif not _assessment_of_client(conn, org, row["client_id"], doc_ref):
-            error = EscalationInvalidInput("documentation_ref must be an assessment of this client in this organisation.")
+        elif row["owner_sub"] != actor:
+            error = EscalationStateConflict("Only the clinician who owns this escalation can resolve it; take it over first.")
+            outcome = "rejected_not_owner"
+        elif (evidence := _resolution_evidence(conn, org, row["client_id"], doc_ref, row["opened_at"])) is None:
+            # D-SAFE-07: the documentation standard is a clinical-governance decision; do not relax here.
+            error = EscalationInvalidInput(
+                "documentation_ref must be an assessment of this client in this organisation that was signed off "
+                "at or after this escalation was opened.")
             outcome = "rejected_documentation"
         else:
             error, outcome = None, "ok"
             conn.execute(
                 "UPDATE safety_escalations SET status = 'resolved', resolved_by = ?, resolved_at = ?, "
-                "resolution_code = ?, documentation_ref = ? WHERE id = ? AND org_id = ? AND status = 'acknowledged'",
-                (actor, audit.now(), code, doc_ref, escalation_id, org),
+                "resolution_code = ?, documentation_ref = ?, documentation_hash = ? "
+                "WHERE id = ? AND org_id = ? AND status = 'acknowledged'",
+                (actor, audit.now(), code, doc_ref, evidence, escalation_id, org),
             )
             result = _view(_load(conn, org, escalation_id))
         audit.append(conn, actor, f"safety_escalation.resolve.{code}", "safety_escalation", escalation_id,
-                     outcome, org=org)
+                     outcome, org=org, content_hash=evidence if error is None else None)
     return _finish(error, result)
 
 
-def get(actor: str, org: str, escalation_id: str) -> dict[str, Any]:
+def get(actor: str, org: str, escalation_id: str, roles: Any = ()) -> dict[str, Any]:
     with db.transaction() as conn:
         row = _load(conn, org, escalation_id)
-        error, outcome = (EscalationNotFound(escalation_id), "denied_or_missing") if row is None else (None, "ok")
+        visible = row is not None and _case_access(conn, actor, org, row, roles)
+        error, outcome = (EscalationNotFound(escalation_id), "denied_or_missing") if not visible else (None, "ok")
         audit.append(conn, actor, "safety_escalation.read", "safety_escalation", escalation_id, outcome, org=org)
     return _finish(error, None if row is None else _view(row))
 
 
-def unresolved(actor: str, org: str) -> list[dict[str, Any]]:
-    """Every open or acknowledged escalation in the organisation: overdue first, then highest tier, then oldest."""
+def unresolved(actor: str, org: str, roles: Any = ()) -> list[dict[str, Any]]:
+    """Admins see the metadata-only organisation queue; clinicians see the cases they can access
+    (see _can_access: includes on-call roster clinicians). Read and filter in one transaction."""
     now = datetime.now(timezone.utc)
     with db.transaction() as conn:
         rows = conn.execute(
             "SELECT * FROM safety_escalations WHERE org_id = ? AND status <> 'resolved' ORDER BY opened_at, id", (org,)
         ).fetchall()
+        if "admin" not in set(roles or ()):
+            rows = [row for row in rows if _case_access(conn, actor, org, row, roles)]
         audit.append(conn, actor, "safety_escalation.queue", "safety_escalation", None, "ok", org=org)
     views = [_view(r, now) for r in rows]
     rank = {s: i for i, s in enumerate(reversed(SEVERITIES))}
@@ -290,7 +385,9 @@ def unresolved(actor: str, org: str) -> list[dict[str, Any]]:
 def for_client(actor: str, org: str, client_id: str) -> list[dict[str, Any]]:
     client_id = _ident(client_id, "client_id")
     with db.transaction() as conn:
-        if not _client_exists(conn, org, client_id):
+        owner = conn.execute("SELECT owner_sub FROM client_records WHERE id = ? AND org_id = ? AND disposed_at IS NULL",
+                             (client_id, org)).fetchone()
+        if owner is None or owner["owner_sub"] != actor:
             error, outcome, rows = EscalationNotFound(client_id), "denied_or_missing", []
         else:
             error, outcome = None, "ok"

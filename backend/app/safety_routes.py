@@ -1,7 +1,8 @@
 """Routes for safety escalations (see app.safety_escalations for the rules).
 
-Clinical staff (clinician or reviewer) open, acknowledge, resolve and read escalations.
-Admins read the unresolved queue only. Status codes: 404 for missing or other-organisation
+Clinical staff (clinician or reviewer) open, acknowledge, resolve and read escalations they have
+case access to (client owner, case owner, assigned reviewer, or on-call roster clinician in
+STN_SAFETY_NOTIFY_SUBJECTS). Admins read the unresolved queue only. Status codes: 404 for missing or other-organisation
 objects, 409 for a state conflict, 422 for invalid input.
 """
 from __future__ import annotations
@@ -38,31 +39,31 @@ def _call(fn, *args: Any) -> Any:
 async def open_escalation(request: Request, identity: dict = Depends(clinical)) -> dict:
     """Body: client_id, source, severity, optional assessment_id (required for assessment sources)."""
     body = await _payload(request)
-    return _call(svc.open_escalation, identity["sub"], identity["org"], body)
+    return _call(svc.open_escalation, identity["sub"], identity["org"], body, identity.get("roles", ()))
 
 
 @router.get("")
 def unresolved_queue(identity: dict = Depends(queue_viewer)) -> list[dict]:
     """Open and acknowledged escalations: overdue first, then highest tier, then oldest. Codes and ids only."""
-    return _call(svc.unresolved, identity["sub"], identity["org"])
+    return _call(svc.unresolved, identity["sub"], identity["org"], identity.get("roles", ()))
 
 
 @router.get("/{escalation_id}")
 def read_escalation(escalation_id: str, identity: dict = Depends(clinical)) -> dict:
-    return _call(svc.get, identity["sub"], identity["org"], escalation_id)
+    return _call(svc.get, identity["sub"], identity["org"], escalation_id, identity.get("roles", ()))
 
 
 @router.post("/{escalation_id}/acknowledge")
 def acknowledge(escalation_id: str, identity: dict = Depends(clinical)) -> dict:
     """Take ownership (first acknowledgement) or take over ownership (handover)."""
-    return _call(svc.acknowledge, identity["sub"], identity["org"], escalation_id)
+    return _call(svc.acknowledge, identity["sub"], identity["org"], escalation_id, identity.get("roles", ()))
 
 
 @router.post("/{escalation_id}/resolve")
 async def resolve(escalation_id: str, request: Request, identity: dict = Depends(clinical)) -> dict:
-    """Body: resolution_code, documentation_ref (an assessment of the same client)."""
+    """Body: resolution_code, documentation_ref (an assessment of the same client signed off at or after opening)."""
     body = await _payload(request)
-    return _call(svc.resolve, identity["sub"], identity["org"], escalation_id, body)
+    return _call(svc.resolve, identity["sub"], identity["org"], escalation_id, body, identity.get("roles", ()))
 
 
 @router.get("/by-client/{client_id}")

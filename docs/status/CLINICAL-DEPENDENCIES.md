@@ -14,6 +14,7 @@
 | D-SAFE-04 | Whether the opener may resolve an urgent/emergency escalation alone | Safety escalation workflow | Existing default is not a clinical approval |
 | D-SAFE-05 | Which assessment answers trigger escalation and at which tier | Assessment/safety workflow | No automated answer-based escalation; clinician judgement only |
 | D-SAFE-06 | Disposal blocked during unresolved escalation and required privacy approval | governance.py | Disposal remains blocked pending policy confirmation |
+| D-SAFE-07 | What documentation may resolve a safety escalation without an independent (second-clinician) sign-off | safety_escalations.py `resolve()`, SAFETY-ESCALATION-MATRIX.md | Only an assessment of the client signed off by another clinician at or after the escalation was opened; cases without one stay open |
 | C-01 | Activate PHQ-9/GAD-7 scoring for clinical use (G05) | STN_ACTIVE_INSTRUMENTS | None active |
 | C-02 | Missing-item rule for scored instruments | scoring.py | No total if any item is missing |
 | C-03 | PHQ-9 item 9 handling beyond clinician-review flag | scoring.py | Flag only; no automated risk classification |

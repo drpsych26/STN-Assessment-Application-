@@ -33,38 +33,59 @@ def audit_rows(act, record_id: str) -> list[tuple[str, str]]:
     return [(e["action"], e["outcome"]) for e in client.get("/v1/audit?limit=500").json() if e["record_id"] == record_id]
 
 
-def test_full_lifecycle_is_audited(setup, act):
+def sign_off(act, aid: str) -> str:
+    """Submit (as CLIN), review and sign off (as REV). Returns the signed content hash; leaves CLIN active."""
+    act(CLIN, "clinician")
+    assert client.post(f"/v1/assessments/{aid}/submit", json={"safety_flags": []}).status_code == 200
+    act(REV, "reviewer")
+    started = client.post(f"/v1/assessments/{aid}/start-review")
+    assert started.status_code == 200, started.text
+    digest = started.json()["content_hash"]
+    signed = client.post(f"/v1/assessments/{aid}/sign-off", json={"content_hash": digest})
+    assert signed.status_code == 200, signed.text
+    act(CLIN, "clinician")
+    return digest
+
+
+def test_full_lifecycle_is_audited(setup, act, open_review_pool):
     cid, aid = setup
-    r = open_one(cid)
+    r = open_one(cid, assessment_id=aid)
     assert r.status_code == 201, r.text
     esc = r.json()
     assert esc["status"] == "open" and esc["owner_sub"] is None and esc["overdue"] is False
     eid = esc["id"]
+    digest = sign_off(act, aid)  # documentation signed off after the escalation was opened
 
-    act(REV, "reviewer")
     r = client.post(f"/v1/safety-escalations/{eid}/acknowledge")
-    assert r.status_code == 200 and r.json()["owner_sub"] == REV and r.json()["status"] == "acknowledged"
+    assert r.status_code == 200 and r.json()["owner_sub"] == CLIN and r.json()["status"] == "acknowledged"
 
     act(CLIN2, "clinician")
-    r = client.post(f"/v1/safety-escalations/{eid}/acknowledge")
-    assert r.status_code == 200 and r.json()["owner_sub"] == CLIN2  # handover
+    assert client.get(f"/v1/safety-escalations/{eid}").status_code == 404
+    assert client.post(f"/v1/safety-escalations/{eid}/acknowledge").status_code == 404
+    assert client.post(f"/v1/safety-escalations/{eid}/resolve",
+                       json={"resolution_code": "safety_plan_agreed", "documentation_ref": aid}).status_code == 404
 
+    act(CLIN, "clinician")
     r = client.post(f"/v1/safety-escalations/{eid}/resolve",
                     json={"resolution_code": "safety_plan_agreed", "documentation_ref": aid})
     assert r.status_code == 200, r.text
     done = r.json()
-    assert done["status"] == "resolved" and done["resolved_by"] == CLIN2 and done["documentation_ref"] == aid
+    assert done["status"] == "resolved" and done["resolved_by"] == CLIN and done["documentation_ref"] == aid
+    assert done["documentation_hash"] == digest
 
     assert client.post(f"/v1/safety-escalations/{eid}/acknowledge").status_code == 409
     assert client.post(f"/v1/safety-escalations/{eid}/resolve",
                        json={"resolution_code": "safety_plan_agreed", "documentation_ref": aid}).status_code == 409
 
-    assert audit_rows(act, eid)[:4] == [
+    events = audit_rows(act, eid)
+    assert events[:2] == [
         ("safety_escalation.open.urgent_assessment", "ok"),
         ("safety_escalation.acknowledge", "ok"),
-        ("safety_escalation.handover", "ok"),
-        ("safety_escalation.resolve.safety_plan_agreed", "ok"),
     ]
+    assert ("safety_escalation.resolve.safety_plan_agreed", "ok") in events
+    assert ("safety_escalation.read", "denied_or_missing") in events
+    assert ("safety_escalation.acknowledge", "denied_or_missing") in events
+    assert ("safety_escalation.resolve.safety_plan_agreed", "denied_or_missing") in events
 
 
 def test_admin_sees_queue_but_cannot_act(setup, act):
@@ -145,9 +166,12 @@ def test_overdue_ordering_and_configurable_windows(setup, act, monkeypatch):
     assert client.get(f"/v1/safety-escalations/{routine}").json()["overdue"] is False
 
 
-def test_rows_cannot_be_deleted_or_rewritten(setup, act, raw):
+def test_rows_cannot_be_deleted_or_rewritten(setup, act, raw, open_review_pool):
     cid, aid = setup
-    eid = open_one(cid).json()["id"]
+    opened = open_one(cid)
+    assert opened.status_code == 201, opened.text
+    eid = opened.json()["id"]
+    sign_off(act, aid)  # documentation signed off after the escalation was opened
     with pytest.raises(Exception):
         raw("DELETE FROM safety_escalations WHERE id = ?", (eid,))
     with pytest.raises(Exception):
@@ -155,10 +179,13 @@ def test_rows_cannot_be_deleted_or_rewritten(setup, act, raw):
     with pytest.raises(Exception):
         raw("UPDATE safety_escalations SET acknowledge_by = '2030-01-01T00:00:00+00:00' WHERE id = ?", (eid,))
     client.post(f"/v1/safety-escalations/{eid}/acknowledge")
-    client.post(f"/v1/safety-escalations/{eid}/resolve",
-                json={"resolution_code": "monitoring_plan_documented", "documentation_ref": aid})
+    resolved = client.post(f"/v1/safety-escalations/{eid}/resolve",
+                           json={"resolution_code": "monitoring_plan_documented", "documentation_ref": aid})
+    assert resolved.status_code == 200, resolved.text
     with pytest.raises(Exception):
         raw("UPDATE safety_escalations SET status = 'open' WHERE id = ?", (eid,))
+    with pytest.raises(Exception):
+        raw("UPDATE safety_escalations SET documentation_hash = NULL WHERE id = ?", (eid,))
 
 
 def test_client_history(setup, act):
