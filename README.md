@@ -2,12 +2,6 @@
 >
 > **RELEASE RESTRICTION:** Synthetic data and non-production environments only. Do not process identifiable client health information, onboard live participants or authorise production clinical use until all applicable gates are independently verified and formally signed for one exact release candidate.
 
-This is a strong foundation for STN's next stage of business development. I would position it as the official corporate introduction and strategic development overview rather than simply a description of a mental-health business.
-
-The key is to communicate that STN is developing something substantially broader than a conventional psychology practice: an integrated clinical, digital, therapeutic and social-support infrastructure.
-
-I would use the following as the new master introduction for investors, government agencies, funding organisations, strategic partners, healthcare providers and potential collaborators.
-
 # SUPPORTIVE THERAPY NETWORK LIMITED (STN)
 
 ## BUSINESS DEVELOPMENT INTRODUCTION \& STRATEGIC VISION
@@ -198,23 +192,7 @@ This is the future we are working towards.
 
 **One Person. One Connected Pathway. A More Comprehensive Approach to Care.**
 
-### My recommendation for STN's business development
-
-I would now establish five core corporate documents around this introduction:
-
-| Document                                        | Primary purpose                                                                                               |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| 1. Corporate Overview                           | Introduce STN and its vision to the public and prospective partners.                                          |
-| 2. Strategic Business Development Plan          | Explain how STN will be established, developed and expanded.                                                  |
-| 3. Digital Health & Technology Prospectus       | Present the diagnostic platform, intellectual property, technical architecture and development opportunities. |
-| 4. Funding & Investment Prospectus              | Communicate funding requirements, investment opportunities, commercial sustainability and social impact.      |
-| 5. Partnership & Service Development Prospectus | Establish relationships with government, healthcare providers, community organisations and service partners.  |
-
-One important strategic distinction: STN should market itself as an organisation developing integrated mental-health infrastructure, not claim to have already established or clinically validated all the services and technologies described. That distinction protects credibility when approaching investors, government and clinical partners.
-
-The strongest positioning is that STN is building both the digital infrastructure and the real-world service network needed to connect assessment with meaningful recovery.
-
-
+---
 
 # STN Whole-Person Assessment Platform
 
