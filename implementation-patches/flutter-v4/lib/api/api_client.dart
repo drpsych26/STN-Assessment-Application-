@@ -49,6 +49,35 @@ class ApiClient {
   Future<Map<String, dynamic>> assessment(String id) async =>
       _object(await _call("GET", ["v1", "assessments", id]));
 
+  /// Creates a strictly synthetic UAT client record through the API.
+  ///
+  /// The server accepts only the fixed synthetic payload, marks the record as
+  /// synthetic, refuses later updates, and hides this route in production.
+  Future<Map<String, dynamic>> createSyntheticUatClientRecord(
+    Map<String, Object?> payload,
+  ) async =>
+      _object(await _call("POST", ["v1", "clients", "synthetic-uat"], payload));
+
+  /// Create an owner-scoped client record. The current Flutter intake UI
+  /// deliberately accepts synthetic display codes only.
+  Future<Map<String, dynamic>> createClient({
+    required String displayCode,
+  }) async =>
+      _object(await _call("POST", ["v1", "clients"], {
+        "display_code": displayCode,
+      }));
+
+  /// Update an existing draft with optimistic revision control.
+  Future<Map<String, dynamic>> updateAssessment({
+    required String assessmentId,
+    required int revision,
+    required Map<String, Object?> payload,
+  }) async =>
+      _object(await _call("PUT", ["v1", "assessments", assessmentId], {
+        "revision": revision,
+        "payload": payload,
+      }));
+
   Future<Map<String, dynamic>> createAssessment({
     required String clientId,
     required String formId,
@@ -63,6 +92,17 @@ class ApiClient {
         "payload": payload,
         if (parentAssessmentId != null) "parent_assessment_id": parentAssessmentId,
       }));
+
+  Future<Map<String, dynamic>> scoreAssessment({
+    required String assessmentId,
+    required String instrumentId,
+    required Map<String, Object?> responses,
+  }) async =>
+      _object(await _call(
+        "POST",
+        ["v1", "scoring", "assessments", assessmentId, instrumentId],
+        {"responses": responses},
+      ));
 
   Future<List<Map<String, dynamic>>> safetyFlags(String id) async =>
       _list(await _call("GET", ["v1", "assessments", id, "safety-flags"]));

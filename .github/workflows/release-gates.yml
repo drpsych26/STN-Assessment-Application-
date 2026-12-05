@@ -9,6 +9,10 @@ name: STN release gates (G01-G13)
 # Evidence always lives on main, not in the candidate commit: a commit cannot contain a record that
 # names its own hash. The candidate must already be on main (reviewed and merged).
 # Inputs reach the shell only through env: and are validated before they are used.
+# Approver trust anchors (STN_APPROVER_TRUSTED_KEYS_JSON) come only from the protected
+# `production-release` environment secret, are exposed only to the evaluation step of the
+# release-decision job, and are never read from the repository. Without them every approval fails
+# closed. Owner setup: see release/evidence/README.md, "Trust anchor setup".
 
 on:
   pull_request:
@@ -78,6 +82,7 @@ jobs:
   release-decision:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    environment: production-release
     timeout-minutes: 20
     env:
       INPUT_COMMIT: ${{ inputs.commit }}
@@ -106,8 +111,13 @@ jobs:
           python-version: "3.12"
       - name: Evaluate G01-G13 (fails unless every gate passed)
         working-directory: backend
+        env:
+          STN_APPROVER_TRUSTED_KEYS_JSON: ${{ secrets.STN_APPROVER_TRUSTED_KEYS_JSON }}
         run: |
           set -euo pipefail
+          if [ -z "${STN_APPROVER_TRUSTED_KEYS_JSON:-}" ]; then
+            echo "::error::STN_APPROVER_TRUSTED_KEYS_JSON is not set in the production-release environment. Every approval will fail closed; see release/evidence/README.md (Trust anchor setup)."
+          fi
           python -m pip install -e .
           python -m app.release_gates --commit "$INPUT_COMMIT" --evidence "$GITHUB_WORKSPACE/$INPUT_EVIDENCE" \
             --format markdown --output "$RUNNER_TEMP/release-readiness.md" || code=$?

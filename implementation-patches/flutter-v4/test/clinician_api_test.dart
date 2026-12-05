@@ -133,6 +133,23 @@ void main() {
       expect(transport.requests.last.url.path, "/stn/v1/assessments/a-1/return");
     });
 
+    test("creates an encrypted synthetic client record through the authenticated API", () async {
+      final transport = FakeTransport((r) => const ApiResponse(201, '{"id":"client-record-1"}'));
+      final payload = {
+        "record_type": "synthetic_uat_client",
+        "synthetic_case_id": "SYNTH-UAT-001",
+        "data_classification": "synthetic",
+        "purpose": "private_uat",
+      };
+      final result = await clientWith(transport).createSyntheticUatClientRecord(payload);
+      expect(result["id"], "client-record-1");
+      final request = transport.requests.single;
+      expect(request.method, "POST");
+      expect(request.url.path, "/stn/v1/clients/synthetic-uat");
+      expect(request.headers["Authorization"], "Bearer synthetic-token");
+      expect(jsonDecode(request.body!), payload);
+    });
+
     test("creates a clinician assessment draft with client ownership checked by server", () async {
       final transport = FakeTransport((r) => const ApiResponse(201, '{"id":"assessment-1","state":"draft"}'));
       final result = await clientWith(transport).createAssessment(
@@ -153,6 +170,55 @@ void main() {
         "form_version": "1.0",
         "payload": {"assessment_stage": "second_stage_clinician_led"},
         "parent_assessment_id": "initial-1",
+      });
+    });
+
+    test("persists instrument responses and results against a draft assessment", () async {
+      final transport = FakeTransport((r) => const ApiResponse(
+        200,
+        '{"assessment_id":"assessment-1","assessment_revision":2,"measure_result":{"instrument_id":"phq9"}}',
+      ));
+      final result = await clientWith(transport).scoreAssessment(
+        assessmentId: "assessment-1",
+        instrumentId: "phq9",
+        responses: {"phq9_1": 1, "phq9_2": 0},
+      );
+
+      expect(result["assessment_revision"], 2);
+      final request = transport.requests.single;
+      expect(request.method, "POST");
+      expect(request.url.path, "/stn/v1/scoring/assessments/assessment-1/phq9");
+      expect(request.headers["Authorization"], "Bearer synthetic-token");
+      expect(jsonDecode(request.body!), {
+        "responses": {"phq9_1": 1, "phq9_2": 0},
+      });
+    });
+
+    test("creates a synthetic client record", () async {
+      final transport = FakeTransport((r) => const ApiResponse(201, '{"id":"client-1"}'));
+      final result = await clientWith(transport).createClient(displayCode: "SYNTH-TEST-001");
+      expect(result["id"], "client-1");
+      final request = transport.requests.single;
+      expect(request.method, "POST");
+      expect(request.url.path, "/stn/v1/clients");
+      expect(request.headers["Authorization"], "Bearer synthetic-token");
+      expect(jsonDecode(request.body!), {"display_code": "SYNTH-TEST-001"});
+    });
+
+    test("updates a draft assessment with its revision", () async {
+      final transport = FakeTransport((r) => const ApiResponse(200, '{"revision":2}'));
+      final result = await clientWith(transport).updateAssessment(
+        assessmentId: "assessment-1",
+        revision: 1,
+        payload: {"synthetic_test": true, "answers": {"1": 0}},
+      );
+      expect(result["revision"], 2);
+      final request = transport.requests.single;
+      expect(request.method, "PUT");
+      expect(request.url.path, "/stn/v1/assessments/assessment-1");
+      expect(jsonDecode(request.body!), {
+        "revision": 1,
+        "payload": {"synthetic_test": true, "answers": {"1": 0}},
       });
     });
 

@@ -9,6 +9,8 @@ from fastapi.testclient import TestClient
 from app import notifications, safety_escalations
 from app.main import app
 
+pytestmark = pytest.mark.usefixtures("open_review_pool")
+
 client = TestClient(app, raise_server_exceptions=False)
 OWNER, OPENER, ONCALL, ADMIN = "clin-nt-owner", "rev-nt-opener", "clin-nt-oncall", "admin-nt"
 
@@ -28,8 +30,20 @@ def new_client(act, code="SYN-NT"):
 
 
 def open_escalation(act, cid, who=OPENER, role="reviewer", severity="urgent_assessment"):
+    # The non-owner opener must hold the current reviewer assignment on the linked assessment.
+    act(OWNER, "clinician")
+    created = client.post("/v1/assessments", json={
+        "client_id": cid, "form_id": "whole_person_initial", "form_version": "v2.6",
+        "payload": {"items": {"synthetic_item_1": "synthetic answer"}},
+    })
+    assert created.status_code == 201, created.text
+    aid = created.json()["id"]
+    assert client.post(f"/v1/assessments/{aid}/submit", json={"safety_flags": []}).status_code == 200
     act(who, role)
-    return client.post("/v1/safety-escalations", json={"client_id": cid, "source": "clinician_report", "severity": severity})
+    assert client.post(f"/v1/assessments/{aid}/start-review").status_code == 200
+    return client.post("/v1/safety-escalations", json={
+        "client_id": cid, "assessment_id": aid, "source": "clinician_report", "severity": severity,
+    })
 
 
 def outbox(raw):

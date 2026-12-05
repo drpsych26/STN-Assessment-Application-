@@ -4,7 +4,7 @@
 
 ## What is implemented
 
-- **Clinician sign-in (OIDC).** RS256 bearer tokens verified for signature, issuer, audience, expiry and subject. Fail closed: protected routes return 503 until `STN_OIDC_ISSUER`, `STN_OIDC_AUDIENCE` and `STN_OIDC_JWKS_URL` are set.
+- **Clinician sign-in (OIDC).** RS256 bearer tokens verified for signature, issuer, audience, expiry and subject. Optional Entra mode keys accounts by validated tenant/object GUIDs (`entra:<tid>:<oid>`) with an explicit tenant allowlist; pairwise provider `sub` changes are recorded separately. No email matching or automatic account relinking: in that mode the registry is always required and requests return 503 until the audited `python -m app.relink_principals` run has re-keyed legacy subjects (or none exist). Fail closed: protected routes return 503 until OIDC settings are configured.
 - **Server-side roles.** `clinician`, `reviewer` (supervising clinician) and `admin`, taken only from verified token claims. No role means 403. Admins get audit and governance metadata only, with no access to clinical payloads.
 - **Organisation separation.** Every role-protected route needs an organisation id from a token claim (`STN_OIDC_ORG_CLAIM`, default `stn_org`; use `tid` for one organisation per Entra tenant). No valid organisation means 403. Client records, assessments, consents, legal holds, disposals, exports and audit events are all stored with their organisation, and every query is scoped to it. Another organisation's record behaves exactly like a missing one (404) and the attempt is audited in the caller's organisation.
 - **MFA enforcement.** On by default. Role-protected routes accept a token only if its `amr`, `acr` or `acrs` claim shows a configured strong-authentication value.
@@ -33,6 +33,7 @@
 | `GET /v1/me` | any verified token | Token subject |
 | `GET /v1/me/access` | any verified token | Effective roles, organisation and MFA status |
 | `POST /v1/clients`, `GET/PUT /v1/clients/{id}` | clinician | Owner-scoped encrypted client record |
+| `POST /v1/clients/synthetic-uat` | clinician; non-production only | Create a synthetic-only UAT record; disabled by default; requires `STN_SYNTHETIC_UAT_ENABLED=true` and is unavailable when `STN_ENVIRONMENT=production` |
 | `GET /v1/clients/{id}/assessments` | clinician (owner) | Assessment versions for a client (metadata) |
 | `POST /v1/assessments` | clinician (client owner) | Create a draft (`client_id`, `form_id`, `form_version`, `payload`) |
 | `GET /v1/assessments/{id}` | author, or the assigned reviewer | Read payload, note and current safety flags |
@@ -76,6 +77,11 @@ The generated OpenAPI document is `openapi.json`. Regenerate it after route chan
 
 ## Configuration
 
+`STN_SYNTHETIC_UAT_ENABLED` defaults off. Set it to `true` only in an isolated non-production UAT environment. The synthetic client endpoint also refuses requests whenever `STN_ENVIRONMENT=production`.
+
+Synthetic records carry a server-controlled `client_records.is_synthetic` flag (migration 011) that only this endpoint sets and that the database will not let change. The generic `POST`/`PUT /v1/clients` routes reject any payload carrying a synthetic marker (422); `PUT` on a synthetic record returns 409; client-portal invitations and safety escalations are refused for synthetic records (409); `GET /v1/clients/{id}` and the retention due list report `is_synthetic`.
+
+
 | Variable | Purpose |
 |---|---|
 | `STN_OIDC_ISSUER`, `STN_OIDC_AUDIENCE`, `STN_OIDC_JWKS_URL` | Identity provider (for example a Microsoft Entra ID app registration) |
@@ -91,6 +97,7 @@ The generated OpenAPI document is `openapi.json`. Regenerate it after route chan
 | `STN_DATA_KEY` | Single-key setting, still accepted as key id `legacy` (active when it is the only key). Generate keys with `python -c "import base64,secrets;print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())"`, keep them in a secrets manager, and never commit them |
 | `STN_KEYVAULT_URL`, `STN_KEYVAULT_KEY_IDS` | Key Vault provider: vault URL and secret names (each name is the key id). Needs the `azure` pip extra (`azure-identity`, `azure-keyvault-secrets`; included in the container image); without it the provider fails closed. Uses the managed identity named by `AZURE_CLIENT_ID` |
 | `STN_RETENTION_PERIOD_DAYS` | Minimum retention period before disposal. Unset or invalid means disposal is refused. Set only the value confirmed by legal advice |
+| `STN_RULE3A_NOTICE_OVERDUE_DAYS` | Days after collection after which an outstanding HIPC Rule 3A notice is reported as `notice_overdue: true`. No default and no statutory figure is assumed: unset or invalid means `notice_overdue` is `null`. **Needs privacy-officer sign-off before it is set** |
 | `STN_RATE_LIMIT_IP_PER_MINUTE`, `STN_RATE_LIMIT_WRITES_PER_MINUTE`, `STN_RATE_LIMIT_AUTH_FAILURES_PER_MINUTE` | Limits (defaults 600, 120, 20). `STN_RATE_LIMIT_ENABLED=false` disables them for local debugging only |
 | `STN_TRUST_FORWARDED_FOR` | Use the first `X-Forwarded-For` address as the client IP. Enable only behind a proxy that overwrites that header |
 | `STN_RATE_LIMIT_BACKEND`, `STN_REDIS_URL`, `STN_REDIS_KEY_PREFIX` | `memory` (default, single instance) or `redis` (shared; needs the URL, `rediss://` for TLS, and the `redis` pip extra). Prefix default `stn:rl:` |

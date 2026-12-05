@@ -15,6 +15,32 @@ Code: `backend/app/identity_events.py`, `client_accounts.py`, `clinician_registr
 
 Roles come only from the verified token (`STN_OIDC_ROLE_MAP`). Nothing a browser or app sends can grant a role.
 
+## 1A. Canonical Entra principal keying (IDP-001)
+
+The API supports two explicit subject-key modes:
+
+- `STN_OIDC_SUBJECT_MODE=sub` (default): retain the provider's verified `sub` claim as the application subject.
+- `STN_OIDC_SUBJECT_MODE=tid_oid`: require valid GUID `tid` and `oid` claims, require `tid` to appear in `STN_OIDC_ALLOWED_TENANT_IDS`, and use the stable application subject `entra:<tid>:<oid>`. Missing tenant allowlist fails closed (503); an untrusted tenant is refused (403); malformed GUID claims are refused (401).
+
+In `tid_oid` mode, the API records the pairwise provider `sub` separately in `identity_principals`. If that provider subject changes across app registrations, the canonical STN principal remains unchanged and the change is written to an append-only `identity_principal_events` record and the audit chain. Signed verification events are mapped to the same canonical principal when they carry valid `tid` and `oid` claims.
+
+There is deliberately **no email-based matching and no automatic relinking** of existing accounts. Switching modes changes every subject, so `tid_oid` mode fails closed:
+
+- **Registry required.** In `tid_oid` mode an unregistered staff subject is refused (403) whatever `STN_ACCOUNT_REGISTRY_REQUIRED` says, so a re-keyed subject is never admitted as a fresh, unrestricted account.
+- **Relink gate.** Every authenticated request returns 503 until a `principal_relink_runs` row exists. It is written by the audited relink below, or automatically on first request when no legacy-format subject (anything not `entra:`, `operator:` or `system:`) is stored in any subject column.
+- **Issuer bound to tenant; no app-only tokens.** The token's `iss` must equal `https://login.microsoftonline.com/<tid>/v2.0` for its own `tid` (override the template with `STN_OIDC_TENANT_ISSUER_TEMPLATE`, exactly one `{tid}`, e.g. for an External ID `ciamlogin.com` issuer), and `idtyp=app` tokens are refused (403).
+
+**Relink procedure (operator, maintenance window):**
+
+1. Export from the identity provider (never by email) a CSV `legacy_sub,tid,oid` for every subject currently stored: the provider's `sub` for this app registration and the user's tenant and object GUIDs.
+2. Stop the API (or keep it in `sub` mode), take a backup, and with the migration (table-owner) database role and the data key available run `python -m app.relink_principals --mapping map.csv --operator <ticket> --dry-run`; review `unmapped`, `mapped_absent` and the per-column counts.
+3. Run without `--dry-run`. In one transaction it rewrites every subject column listed in `identity_principals.SUBJECT_COLUMNS` (status such as suspended/deactivated, client ownership, assignments, registrations, attestations, escalation ownership, notifications), re-encrypts client and assessment payloads whose AES-GCM associated data includes the owner/author, writes append-only `principal_links` rows and audit events, and records the run. The hash-chained audit trail keeps its original actors. Unmapped legacy subjects make it refuse unless `--accept-unmapped` is given; any collision (for example the canonical subject already registered in the organisation) aborts everything.
+4. Set `STN_OIDC_SUBJECT_MODE=tid_oid` and `STN_OIDC_ALLOWED_TENANT_IDS`, start the API, and verify a suspended test account stays suspended.
+
+No live Entra External ID tenant has been tested by this code change; rehearse the relink in UAT first.
+
+MFA is already evaluated from verified `amr`, `acr` and `acrs` claims on every protected request; a database `mfa_enrolled` flag is not used as the request-time authority. The live Entra Conditional Access policy and claim delivery still require UAT.
+
 ## 2. Identity-provider verification events (D-07)
 
 `POST /v1/identity/events` with body `{"event": "<JWT>"}`. Authenticated only by the signature. Accepted only if every check passes:
@@ -57,6 +83,7 @@ any state except deactivated --deactivate (admin)--> deactivated (final)
 | Item | What to configure | Setting |
 |---|---|---|
 | API app registration | Expose an API; access tokens v2 | `STN_OIDC_AUDIENCE`, `STN_OIDC_ISSUER`, `STN_OIDC_JWKS_URL` |
+| Canonical principal | For Entra External ID, enable only after tenant allowlist and account-relink UAT are complete | `STN_OIDC_SUBJECT_MODE=tid_oid`, `STN_OIDC_ALLOWED_TENANT_IDS` |
 | App roles | `STN.Clinician`, `STN.Reviewer`, `STN.Admin`, `STN.Client`; assign staff and client users | `STN_OIDC_ROLE_MAP=STN.Clinician=clinician,STN.Reviewer=reviewer,STN.Admin=admin,STN.Client=client` |
 | Organisation claim | Custom claim (directory extension or claims-mapping policy) carrying the STN organisation id, or `tid` for one org per tenant | `STN_OIDC_ORG_CLAIM` |
 | MFA | Conditional Access requiring MFA for both audiences, with an authentication context | `STN_MFA_ACRS_VALUES` (or `amr` `mfa`) |

@@ -82,3 +82,19 @@ This keeps a native sign-in plugin and its exported redirect activity out of eve
 The existing tests are unchanged.
 
 **Not verified here:** sign-in against a real identity provider, refresh-token behaviour of a specific tenant, iOS (no iOS project is generated), and the release APK with `clinician_api: true`. That run needs the owner's signing secrets and the repository variables `STN_API_BASE_URL`, `STN_OIDC_ISSUER` and `STN_OIDC_CLIENT_ID` (and optionally `STN_OIDC_SCOPES`, which must include the API scope set by the owner).
+
+
+## 8. Synthetic API-backed Whole Person intake — 2 December 2026
+
+The clinician workspace now includes a separate **New synthetic Whole Person intake** flow in implementation-patches/flutter-v4/lib/screens/clinician/synthetic_initial_intake_screen.dart.
+
+- Uses the existing 25-item core-intake source list and 0–4 response labels without presenting them as a validated diagnostic instrument.
+- Accepts synthetic case IDs only (SYNTH-...); the screen has no name, date-of-birth, NHI or contact fields.
+- Creates an owner-scoped client record through POST /v1/clients.
+- Creates a whole_person_initial v2.6 draft through POST /v1/assessments.
+- Saves subsequent changes through PUT /v1/assessments/{id} with the server revision, preserving optimistic concurrency.
+- Requires all 25 responses before submission. Positive responses to the existing safety-tagged items are passed as clinician-review flag codes to the existing submit workflow. These flags are not a risk classification, emergency disposition or automatic notification.
+- The screen does not save assessment content to local Hive storage. It requires the configured authenticated API client.
+- Tests cover API request methods, real-identifier rejection before API writes, and the synthetic client-to-assessment draft path.
+
+This is a NON-PRODUCTION integration/UAT workflow only. It does not implement the approved client invitation/activation journey, client self-service portal, live identity-provider configuration, clinical validation of the intake items, or production onboarding. It does not pass G02 or authorise identifiable client data. The workflow remains disabled in the default offline build; the clinician API variant uses synthetic configuration in CI.
