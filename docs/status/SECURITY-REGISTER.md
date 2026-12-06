@@ -34,7 +34,7 @@ These are code-level controls. They do not prove live identity-provider integrat
 | G07 | High | PIA, named privacy officer and final notice approval outstanding | Complete privacy review, data-flow/processor review, notices and lifecycle controls. |
 | D-15 / D-16 | High | Crisis panel and escalation mechanisms are provisional | Registered clinical lead must approve tiers, hours, wording, regions, acknowledgement and fallback arrangements. |
 | C-04 | High | Permissions for several third-party instruments not established | Obtain written digital reproduction/scoring/reporting permissions before use. |
-| A-02 | Medium (mitigated) | Browser prototype used localStorage | 6 Dec 2026: moved to per-tab sessionStorage with legacy localStorage purge and regression tests. Synthetic UAT only; authenticated API-backed portal storage remains the required production path. |
+| A-02 | Medium (mitigated) | Browser prototype used localStorage | PR #120: moved to per-tab sessionStorage with legacy localStorage purge and regression tests. Synthetic UAT only; authenticated API-backed portal storage remains the required production path. |
 | Style CSP | Low | Prototype style attributes still require style-src unsafe-inline | Remove style attributes when prototypes are replaced; keep script CSP strict. |
 
 ## Website security and privacy

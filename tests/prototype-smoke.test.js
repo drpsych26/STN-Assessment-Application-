@@ -21,6 +21,12 @@ const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)]
 
 assert.equal(scripts.length, 1, 'Prototype must contain exactly one inline application script');
 
+// The Standalone page is not loaded separately; it must run byte-identical application code.
+const standaloneHtml = fs.readFileSync(path.join(root, 'prototype/STN-Whole-Person-Assessment-Standalone.html'), 'utf8');
+const standaloneScripts = [...standaloneHtml.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map(m => m[1]);
+assert.deepEqual(standaloneScripts, [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map(m => m[1]),
+  'Standalone prototype script must match prototype/index.html exactly');
+
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
 const viewIds = [...html.matchAll(/<section id="([^"]+)"/g)].map(match => match[1]);
 
