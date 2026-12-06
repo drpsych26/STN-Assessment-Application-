@@ -31,6 +31,7 @@ permissions:
 jobs:
   android-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: read
     outputs:
@@ -229,6 +230,7 @@ jobs:
     if: inputs.create_draft_release
     needs: android-build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment: android-release
     permissions:
       contents: write

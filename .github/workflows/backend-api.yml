@@ -14,9 +14,16 @@ on:
 permissions:
   contents: read
 
+# Cancel a superseded run of this workflow on the same PR to save Actions minutes;
+# runs on main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   api-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: backend
@@ -37,6 +44,7 @@ jobs:
     # and static analysis (Bandit, medium+ severity; reviewed findings are in bandit-baseline.json,
     # so only new findings fail).
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: backend
@@ -56,6 +64,7 @@ jobs:
 
   api-tests-postgres:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16
@@ -105,6 +114,7 @@ jobs:
 
   api-tests-redis:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       redis:
         image: redis:7
@@ -143,6 +153,7 @@ jobs:
     # filesystem, no capabilities, migration role first, then the API as a least-privilege
     # runtime role with auto-migration off. Then scans it; HIGH/CRITICAL with a fix fail.
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16
