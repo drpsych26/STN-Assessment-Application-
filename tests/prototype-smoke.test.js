@@ -47,7 +47,16 @@ function createHarness() {
       return selector === '.view' ? viewIds.map(id => elements[id]) : [];
     },
   };
+  // Legacy persistent storage: seeded with a record from an older build. The page must purge it
+  // and must never write to it (defect A-02: no assessment data in localStorage).
+  const legacy = new Map([['stnPrototype', '{"client":{"name":"LEGACY-SYNTHETIC"}}']]);
+  const legacyWrites = [];
   const localStorage = {
+    getItem(key) { return legacy.get(key) ?? null; },
+    setItem(key, value) { legacyWrites.push(key); legacy.set(key, value); },
+    removeItem(key) { legacy.delete(key); },
+  };
+  const sessionStorage = {
     getItem(key) { return stored.get(key) ?? null; },
     setItem(key, value) {
       if (failWrites) throw new Error('simulated storage quota failure');
@@ -58,6 +67,7 @@ function createHarness() {
   const sandbox = {
     document,
     localStorage,
+    sessionStorage,
     alert(message) { alerts.push(String(message)); },
     confirm() { return true; },
     location: { reload() {}, assign() {} },
@@ -74,6 +84,8 @@ function createHarness() {
     elements,
     alerts,
     stored,
+    legacy,
+    legacyWrites,
     set failWrites(value) { failWrites = value; },
   };
 }
@@ -216,6 +228,13 @@ function run() {
     'Failed persistence must block further assessment progression');
   assert.ok(alerts.some(message => message.includes('Browser storage failed')),
     'Storage write failure must show a visible warning');
+
+  assert.equal(h.legacy.size, 0,
+    'Legacy localStorage assessment data from older builds must be purged on load');
+  assert.deepEqual(h.legacyWrites, [],
+    'Assessment data must never be written to localStorage (defect A-02)');
+  assert.ok(h.stored.size > 0,
+    'Assessment state should be held in session storage for this tab only');
 
   console.log('PASS: prototype workflow, consent, completion gates, safety flags, report escaping and storage failure handling');
 }
