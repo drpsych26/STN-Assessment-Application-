@@ -87,9 +87,15 @@ class _SyntheticInitialIntakeScreenState
   Future<void> _persistDraft() async {
     final payload = _payload();
     if (_clientId == null) {
-      final client = await widget.services.client.createClient(
-        displayCode: _caseCode.text.trim(),
-      );
+      // Server-enforced synthetic record (POST /v1/clients/synthetic-uat): the
+      // backend sets the synthetic flag itself, refuses later edits, and hides the
+      // route in production. The generic client route would store an ordinary record.
+      final client = await widget.services.client.createSyntheticUatClientRecord({
+        "record_type": "synthetic_uat_client",
+        "synthetic_case_id": _caseCode.text.trim(),
+        "data_classification": "synthetic",
+        "purpose": "private_uat",
+      });
       _clientId = "${client["id"]}";
     }
     if (_assessmentId == null) {

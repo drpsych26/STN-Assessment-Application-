@@ -38,6 +38,7 @@ class _Oidc implements OidcAdapter {
 
 /// A tiny synthetic STN API: one submitted assessment with one safety flag.
 class _FakeApi implements ApiTransport {
+  final List<String> syntheticCaseIds = [];
   String state = "submitted";
   bool acknowledged = false;
   bool clinician = false;
@@ -72,8 +73,6 @@ class _FakeApi implements ApiTransport {
     calls.add("$method $path");
     ApiResponse ok(Object value) => ApiResponse(200, jsonEncode(value));
     switch ("$method $path") {
-      case "POST /v1/clients":
-        return const ApiResponse(201, '{"id":"client-synthetic-1"}');
       case "POST /v1/assessments":
         return const ApiResponse(201, '{"id":"assessment-synthetic-1","revision":1,"state":"draft"}');
       case "PUT /v1/assessments/assessment-synthetic-1":
@@ -83,12 +82,13 @@ class _FakeApi implements ApiTransport {
       case "GET /v1/me/access":
         return ok({"subject": clinician ? "clin-1" : "rev-1", "roles": clinician ? ["clinician"] : ["reviewer"], "organisation": "org-synthetic-1", "mfa": true});
       case "POST /v1/clients/synthetic-uat":
-        expect(jsonDecode(body!), {
-          "record_type": "synthetic_uat_client",
-          "synthetic_case_id": "SYNTH-UAT-001",
-          "data_classification": "synthetic",
-          "purpose": "private_uat",
-        });
+        final sent = jsonDecode(body!) as Map<String, dynamic>;
+        expect(sent.keys.toSet(), {"record_type", "synthetic_case_id", "data_classification", "purpose"});
+        expect(sent["record_type"], "synthetic_uat_client");
+        expect(sent["data_classification"], "synthetic");
+        expect(sent["purpose"], "private_uat");
+        expect(sent["synthetic_case_id"], matches(RegExp(r"^SYNTH-[A-Z0-9-]{3,40}$")));
+        syntheticCaseIds.add(sent["synthetic_case_id"] as String);
         return ok({"id": "synthetic-client-record-1"});
       case "GET /v1/review-queue":
         return ok([
@@ -210,6 +210,7 @@ void main() {
     ));
     expect(clientRef.controller?.text, isEmpty);
     expect(api.calls, contains("POST /v1/clients/synthetic-uat"));
+    expect(api.syntheticCaseIds, ["SYNTH-UAT-001"]);
     expect(find.textContaining("No personal or clinical information was collected."), findsOneWidget);
   });
 
@@ -307,7 +308,10 @@ void main() {
     await tester.tap(save);
     await tester.pumpAndSettle();
 
-    expect(api.calls, contains("POST /v1/clients"));
+    expect(api.calls, contains("POST /v1/clients/synthetic-uat"));
+    expect(api.syntheticCaseIds, ["SYNTH-TEST-001"]);
+    expect(api.calls, isNot(contains("POST /v1/clients")),
+        reason: "the synthetic intake must use the server-enforced synthetic route");
     expect(api.calls, contains("POST /v1/assessments"));
     final apiLabel = find.textContaining("API assessment: assessment-synthetic-1");
     await tester.scrollUntilVisible(apiLabel, -400, scrollable: find.byType(Scrollable).first);
