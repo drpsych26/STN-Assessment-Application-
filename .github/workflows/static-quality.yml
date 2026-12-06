@@ -33,6 +33,8 @@ jobs:
         run: |
           node tests/crisis-panel.test.js
           python tools/export_crisis_resources.py --check
+      - name: Flutter workflow parity (Android and web copy the same maintained Dart files)
+        run: python tools/check_flutter_workflow_parity.py
       - name: Check inline JavaScript syntax and supplied ZIP integrity
         run: python tools/static_quality_check.py
 

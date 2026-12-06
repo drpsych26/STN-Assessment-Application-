@@ -68,7 +68,16 @@ jobs:
           cp "$patch_root/lib/logic/scoring_engine.dart" lib/logic/scoring_engine.dart
           cp "$patch_root/lib/logic/report_builder.dart" lib/logic/report_builder.dart
           cp "$patch_root/lib/storage/secure_hive.dart" lib/storage/secure_hive.dart
-          mkdir -p lib/widgets
+          # Same maintained files as flutter-validation.yml (home_screen.dart imports the crisis panel).
+          # tools/check_flutter_workflow_parity.py keeps the two lists identical.
+          mkdir -p lib/api lib/screens lib/widgets test
+          cp "$patch_root/lib/screens/crisis_resources_panel.dart" lib/screens/crisis_resources_panel.dart
+          cp "$patch_root/lib/api/crisis_resources_api.dart" lib/api/crisis_resources_api.dart
+          cp "$patch_root/test/crisis_resources_panel_test.dart" test/crisis_resources_panel_test.dart
+          cp "$patch_root/test/crisis_resources_api_test.dart" test/crisis_resources_api_test.dart
+          cp "$patch_root/test/crisis_resources_navigation_test.dart" test/crisis_resources_navigation_test.dart
+          cp "$patch_root/lib/screens/clinical_formulation_screen.dart" lib/screens/clinical_formulation_screen.dart
+          cp "$patch_root/test/clinical_formulation_screen_test.dart" test/clinical_formulation_screen_test.dart
           cp "$patch_root/lib/widgets/stn_page_frame.dart" lib/widgets/stn_page_frame.dart
           cp "$patch_root/lib/screens/home_screen.dart" lib/screens/home_screen.dart
           cp "$patch_root/lib/screens/whole_person_initial_assessment_screen.dart" lib/screens/whole_person_initial_assessment_screen.dart
@@ -101,7 +110,11 @@ jobs:
           open(path, "a").write("\n" + open(sys.argv[1]).read())
           PY
           test -s assets/brand/stn-logo-original.png
-          test "$(ls assets/fonts/*.ttf | wc -l)" -eq 8
+          # Expected count comes from the font manifest (7: Manrope 400/500/600/700, Source Serif 4 400/600/700),
+          # so the check cannot drift from the files actually declared in pubspec.yaml.
+          expected_fonts="$(grep -c 'asset: assets/fonts/.*\.ttf' "$patch_root/brand-pubspec-fonts.yaml")"
+          test "$expected_fonts" -gt 0
+          test "$(ls assets/fonts/*.ttf | wc -l)" -eq "$expected_fonts"
 
       - name: Apply STN Android identity, launcher icon and signing config
         working-directory: flutter/source/supportive_therapy_network_v4
