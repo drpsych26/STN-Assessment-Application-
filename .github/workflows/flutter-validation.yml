@@ -99,6 +99,22 @@ jobs:
       - name: Resolve dependencies
         working-directory: flutter/source/supportive_therapy_network_v4
         run: flutter pub get
+      - name: Check maintained sources are formatted (A-07)
+        # Fails on drift in files maintained under implementation-patches/flutter-v4.
+        # Runs inside the assembled project so the formatter uses the project's
+        # language version. Files from the original archive are not checked here.
+        working-directory: flutter/source/supportive_therapy_network_v4
+        shell: bash
+        run: |
+          set -euo pipefail
+          patch_root="../../../implementation-patches/flutter-v4"
+          maintained=()
+          while IFS= read -r f; do
+            [ -f "$f" ] && maintained+=("$f")
+          done < <(cd "$patch_root" && find lib test -name '*.dart' | sort)
+          test "${#maintained[@]}" -gt 0
+          echo "Checking ${#maintained[@]} maintained Dart files"
+          dart format --output=none --set-exit-if-changed "${maintained[@]}"
       - name: Format source
         working-directory: flutter/source/supportive_therapy_network_v4
         run: dart format lib test
