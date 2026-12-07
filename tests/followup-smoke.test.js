@@ -49,7 +49,16 @@ function createHarness() {
   const document = {
     getElementById(id) { return elements[id] || null; },
   };
+  // Legacy persistent storage: seeded with a record from an older build. The page must purge it
+  // and must never write to it (defect A-02: no assessment data in localStorage).
+  const legacy = new Map([['stnFollowupAssessment', '{"client":{"name":"LEGACY-SYNTHETIC"}}']]);
+  const legacyWrites = [];
   const localStorage = {
+    getItem(key) { return legacy.get(key) ?? null; },
+    setItem(key, value) { legacyWrites.push(key); legacy.set(key, value); },
+    removeItem(key) { legacy.delete(key); },
+  };
+  const sessionStorage = {
     getItem(key) { return stored.get(key) ?? null; },
     setItem(key, value) {
       if (failWrites) throw new Error('simulated storage failure');
@@ -57,7 +66,7 @@ function createHarness() {
     },
     removeItem(key) { stored.delete(key); },
   };
-  const sandbox = { document, localStorage };
+  const sandbox = { document, localStorage, sessionStorage };
   vm.runInNewContext(
     scripts[0] + '\nglobalThis.__followupTest = { state, collect, saveForm, loadForm, buildReport };',
     sandbox,
@@ -67,6 +76,8 @@ function createHarness() {
     app: sandbox.__followupTest,
     elements,
     stored,
+    legacy,
+    legacyWrites,
     set failWrites(value) { failWrites = value; },
   };
 }
@@ -112,6 +123,14 @@ function run() {
   app.saveForm();
   assert.match(elements.saveStatus.textContent, /Local save failed/,
     'Storage failure should be visible and must not be reported as saved');
+
+  app.loadForm();
+  assert.equal(h.legacy.size, 0,
+    'Legacy localStorage assessment data from older builds must be purged on load');
+  assert.deepEqual(h.legacyWrites, [],
+    'Assessment data must never be written to localStorage (defect A-02)');
+  assert.ok(stored.size > 0,
+    'Assessment state should be held in session storage for this tab only');
 
   console.log('PASS: follow-up form persistence, restore, report escaping and storage failure handling');
 }
