@@ -58,15 +58,6 @@ class ApiClient {
   ) async =>
       _object(await _call("POST", ["v1", "clients", "synthetic-uat"], payload));
 
-  /// Create an owner-scoped client record. The current Flutter intake UI
-  /// deliberately accepts synthetic display codes only.
-  Future<Map<String, dynamic>> createClient({
-    required String displayCode,
-  }) async =>
-      _object(await _call("POST", ["v1", "clients"], {
-        "display_code": displayCode,
-      }));
-
   /// Update an existing draft with optimistic revision control.
   Future<Map<String, dynamic>> updateAssessment({
     required String assessmentId,

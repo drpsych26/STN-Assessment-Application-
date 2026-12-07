@@ -147,3 +147,35 @@ def test_retention_due_list_labels_synthetic_records(backend, act, monkeypatch, 
     act(ADMIN, "admin")
     due = {d["client_id"]: d["is_synthetic"] for d in client.get("/v1/admin/retention/due").json()}
     assert due == {synthetic: True, real: False}
+
+
+# ------------------------------------------------- Flutter synthetic intake path (#107 -> #108 route)
+
+
+def test_synthetic_intake_flow_uses_server_flagged_record(backend, act, uat_enabled):
+    """The Flutter synthetic intake creates its client through the synthetic-UAT route, so the
+    record carries the server-controlled synthetic flag; drafting and revising an assessment
+    against it must still work."""
+    rid = synthetic_record(act)
+    created = client.post(
+        "/v1/assessments",
+        json={"client_id": rid, "form_id": "whole_person_initial", "form_version": "v2.6",
+              "payload": {"source": "synthetic-flutter-intake", "responses": {}}},
+    )
+    assert created.status_code == 201, created.text
+    body = created.json()
+    updated = client.put(
+        f"/v1/assessments/{body['id']}",
+        json={"revision": body["revision"],
+              "payload": {"source": "synthetic-flutter-intake", "responses": {"q1": 1}}},
+    )
+    assert updated.status_code == 200, updated.text
+    assert client.get(f"/v1/clients/{rid}").json()["is_synthetic"] is True
+
+
+def test_generic_route_does_not_flag_synth_display_code_as_synthetic(backend, act, uat_enabled):
+    """Why the intake must not use POST /v1/clients: a SYNTH- display code there is stored as an
+    ordinary (non-synthetic) record."""
+    act(OWNER, "clinician")
+    rid = client.post("/v1/clients", json={"display_code": "SYNTH-TEST-001"}).json()["id"]
+    assert client.get(f"/v1/clients/{rid}").json()["is_synthetic"] is False
