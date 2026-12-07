@@ -38,12 +38,13 @@ git worktree add --detach "$WORKDIR" "$REF" >/dev/null
 cd "$WORKDIR"
 
 FLUTTER_VERSION_OUTPUT="$(flutter --version 2>&1)" || fail "Flutter cannot start. If the error mentions dartdev_aot.dart.snapshot, repair/reinstall the Flutter SDK before continuing."
-FLUTTER_VERSION_LINE="$(printf '%s\\n' "$FLUTTER_VERSION_OUTPUT" | sed -n '1p')"
+FLUTTER_VERSION_LINE="$(echo "$FLUTTER_VERSION_OUTPUT" | sed -n '1p')"
 echo "Flutter: $FLUTTER_VERSION_LINE"
 echo "$FLUTTER_VERSION_LINE" | grep -q '3.47.9' || fail "This repository's CI pins Flutter 3.47.9. Install/use Flutter 3.47.9 for a comparable result."
 echo "Dart: $(dart --version 2>&1)"
 echo "Node: $(node --version)"
-echo "Python: $("${PYTHON}" --version 2>&1)"
+PYTHON_VERSION="$("$PYTHON" --version 2>&1)"
+echo "Python: $PYTHON_VERSION"
 
 if ! "$PYTHON" -c 'import yaml' >/dev/null 2>&1; then
   fail "PyYAML is required. Install it with: ${PYTHON} -m pip install pyyaml==6.0.2"
