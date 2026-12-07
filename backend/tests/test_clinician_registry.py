@@ -151,3 +151,110 @@ def test_missing_host_list_fails_closed_when_enforced_or_hosted(backend, act, mo
     assert attest(act, reg_id).status_code == 503
     monkeypatch.setenv("STN_REGISTER_HOSTS", "register.synthetic.test")
     assert attest(act, reg_id).status_code == 201  # exact approved host accepted
+
+
+# --------------------------------------------------------------------------- re-verification and findings
+
+
+def finding(act, reg_id, outcome="suspended", who=ADMIN, **extra):
+    act(who, "admin")
+    return client.post(f"/v1/admin/clinician-registrations/{reg_id}/findings",
+                       json={**ATTEST, "outcome": outcome, **extra})
+
+
+def test_attestation_due_for_reverification_stops_counting(backend, act, enforced, monkeypatch):
+    monkeypatch.setenv("STN_REVERIFY_INTERVAL_DAYS", "1")
+    reg_id = submit(act).json()["registration"]["id"]
+    two_days_ago = (date.today() - timedelta(days=2)).isoformat()
+    r = attest(act, reg_id, body={**ATTEST, "checked_on": two_days_ago})
+    assert r.status_code == 201
+    assert r.json()["verified"] is False and r.json()["status"] == "reverification_due"
+    act(CLIN, "clinician")
+    assert client.post("/v1/clients", json={"display_code": "SYN-R"}).status_code == 403
+    fresh = attest(act, reg_id)  # a stale attestation does not block a fresh check
+    assert fresh.status_code == 201 and fresh.json()["status"] == "verified"
+    assert attest(act, reg_id).status_code == 409  # but a current one still does
+    act(CLIN, "clinician")
+    assert client.post("/v1/clients", json={"display_code": "SYN-R"}).status_code == 201
+
+
+def test_reverification_interval_defaults_to_a_year(backend, monkeypatch):
+    from app import clinician_registry
+    monkeypatch.delenv("STN_REVERIFY_INTERVAL_DAYS", raising=False)
+    assert clinician_registry.reverify_cutoff(date(2026, 12, 8)) == date(2025, 12, 8)
+    monkeypatch.setenv("STN_REVERIFY_INTERVAL_DAYS", "not-a-number")
+    assert clinician_registry.reverify_cutoff(date(2026, 12, 8)) == date(2025, 12, 8)
+
+
+@pytest.mark.parametrize("outcome", ["suspended", "cancelled", "unable_to_verify"])
+def test_adverse_finding_removes_clinical_access_until_reattested(backend, act, enforced, outcome):
+    reg_id = submit(act).json()["registration"]["id"]
+    assert attest(act, reg_id).json()["status"] == "verified"
+    r = finding(act, reg_id, outcome)
+    assert r.status_code == 201
+    body = r.json()
+    assert body["verified"] is False and body["status"] == outcome and body["attestation"] is None
+    assert body["finding"]["outcome"] == outcome
+    act(CLIN, "clinician")
+    assert client.post("/v1/clients", json={"display_code": "SYN-R"}).status_code == 403
+    assert client.get("/v1/me/clinician-registration").json()["status"] == outcome
+    again = attest(act, reg_id)  # e.g. a later check finds the registration reinstated
+    assert again.status_code == 201 and again.json()["status"] == "verified"
+    act(CLIN, "clinician")
+    assert client.post("/v1/clients", json={"display_code": "SYN-R"}).status_code == 201
+
+
+def test_finding_validation_and_self_recording(backend, act, enforced, raw):
+    reg_id = submit(act).json()["registration"]["id"]
+    assert finding(act, reg_id, "struck_off").status_code == 422
+    assert finding(act, reg_id, source_url="https://elsewhere.test/x").status_code == 422
+    assert finding(act, reg_id, checked_on=(date.today() + timedelta(days=1)).isoformat()).status_code == 422
+    assert finding(act, "no-such-registration").status_code == 404
+    act("admin-other-org", "admin", org="org-synthetic-2")
+    assert client.post(f"/v1/admin/clinician-registrations/{reg_id}/findings",
+                       json={**ATTEST, "outcome": "suspended"}).status_code == 404
+    own = submit(act, CLIN_ADMIN, "clinician").json()["registration"]["id"]
+    act(CLIN_ADMIN, "clinician", "admin")
+    r = client.post(f"/v1/admin/clinician-registrations/{own}/findings", json={**ATTEST, "outcome": "suspended"})
+    assert r.status_code == 403
+    newer = submit(act, body={**REG, "registration_number": "SYN-00003"}).json()["registration"]["id"]
+    assert finding(act, reg_id).status_code == 409  # superseded
+    assert finding(act, newer).status_code == 201
+    act(CLIN, "clinician")
+    assert client.post("/v1/admin/clinician-registrations/x/findings", json={}).status_code == 403  # admin only
+    with pytest.raises(Exception):
+        raw("UPDATE registration_findings SET outcome = 'unable_to_verify' WHERE registration_id = ?", (newer,))
+    with pytest.raises(Exception):
+        raw("DELETE FROM registration_findings WHERE registration_id = ?", (newer,))
+    with pytest.raises(Exception):  # the schema refuses a self-recorded finding too
+        raw("INSERT INTO registration_findings (id, org_id, registration_id, subject, outcome, source_url, checked_on, "
+            "recorded_by, recorded_at) VALUES ('f', 'org-synthetic-1', ?, ?, 'suspended', 'https://r.test', ?, ?, ?)",
+            (own, CLIN_ADMIN, TODAY, CLIN_ADMIN, TODAY))
+
+
+def test_registration_history_is_complete_and_admin_only(backend, act, enforced):
+    first = submit(act).json()["registration"]["id"]
+    attest(act, first)
+    finding(act, first, "unable_to_verify")
+    second = submit(act, body={**REG, "registration_number": "SYN-00004"}).json()["registration"]["id"]
+    attest(act, second)
+    act(ADMIN, "admin")
+    h = client.get(f"/v1/admin/clinicians/{CLIN}/registration-history")
+    assert h.status_code == 200
+    body = h.json()
+    assert [r["id"] for r in body["registrations"]] == [first, second]
+    assert len(body["attestations"]) == 2 and body["attestations"][0]["revoked_at"] is not None
+    assert [f["outcome"] for f in body["findings"]] == ["unable_to_verify"]
+    assert body["current"]["status"] == "verified" and body["current"]["registration"]["id"] == second
+    assert client.get("/v1/admin/clinicians/nobody-here/registration-history").status_code == 404
+    act(CLIN, "clinician")
+    assert client.get(f"/v1/admin/clinicians/{CLIN}/registration-history").status_code == 403
+
+
+def test_status_labels_cover_the_lifecycle(backend, act, enforced):
+    act(CLIN, "clinician")
+    assert client.get("/v1/me/clinician-registration").json()["status"] == "pending_verification"
+    reg_id = submit(act).json()["registration"]["id"]
+    act(CLIN, "clinician")
+    assert client.get("/v1/me/clinician-registration").json()["status"] == "pending_verification"
+    assert attest(act, reg_id).json()["status"] == "verified"

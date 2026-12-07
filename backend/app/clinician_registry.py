@@ -9,8 +9,17 @@
   STN_REGISTER_HOSTS (required, fail closed, whenever registration enforcement is on or the
   environment is staging/production; optional only for local development) and the date checked (not in the future, not older than
   STN_ATTESTATION_MAX_AGE_DAYS, default 30). Self-attestation is refused here and by the schema.
-- Verified = the latest registration has an unrevoked attestation and has not expired.
-  Submitting new details supersedes the old record, so it needs a new attestation.
+- Verified = the latest registration has an unrevoked attestation whose checked_on date is within
+  STN_REVERIFY_INTERVAL_DAYS (default 365), no later adverse finding, and has not expired.
+  Submitting new details supersedes the old record, so it needs a new attestation. An attestation
+  that is due for re-verification no longer counts, and a fresh attestation may then be recorded.
+- An admin who is not the clinician may record an adverse finding against the latest registration
+  (suspended, cancelled or unable_to_verify), citing the register entry checked under the same source
+  rules as an attestation. Recording a finding revokes the current attestation in the same
+  transaction; a later attestation is needed to restore verified status.
+- status is one of: verified, pending_verification, reverification_due, expired, suspended, cancelled,
+  unable_to_verify. Registrations, attestations and findings are append-only, so history() is the
+  full verification history.
 - Enforcement: when STN_REQUIRE_VERIFIED_REGISTRATION is true (default: true in staging and
   production, false locally), routes reached through the clinician or reviewer role refuse
   unverified clinicians (403). Admin-only access is unaffected: admin is not clinical authority.
@@ -35,6 +44,8 @@ _ID = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 REQUIRE_ENV = "STN_REQUIRE_VERIFIED_REGISTRATION"
 HOSTS_ENV = "STN_REGISTER_HOSTS"
 AGE_ENV = "STN_ATTESTATION_MAX_AGE_DAYS"
+REVERIFY_ENV = "STN_REVERIFY_INTERVAL_DAYS"
+FINDING_OUTCOMES = ("suspended", "cancelled", "unable_to_verify")
 
 
 class RegistryError(Exception):
@@ -93,21 +104,69 @@ def _latest(conn: db.Conn, org: str, subject: str) -> dict[str, Any] | None:
     ).fetchone()
 
 
+def _days_env(name: str, default: int) -> int:
+    try:
+        return max(1, int(os.getenv(name, "") or default))
+    except ValueError:
+        return default
+
+
+def reverify_cutoff(today: date | None = None) -> date:
+    """Attestations checked before this date are due for re-verification."""
+    return (today or date.today()) - timedelta(days=_days_env(REVERIFY_ENV, 365))
+
+
 def status_for(conn: db.Conn, org: str, subject: str, today: date | None = None) -> dict[str, Any]:
     today = today or date.today()
     reg = _latest(conn, org, subject)
     if reg is None:
-        return {"subject": subject, "verified": False, "reason": "no_registration_submitted", "registration": None}
+        return {"subject": subject, "verified": False, "status": "pending_verification",
+                "reason": "no_registration_submitted", "registration": None}
     att = conn.execute(
         "SELECT id, attested_by, attested_at, checked_on, source_url FROM attestations WHERE org_id = ? "
         "AND reference_type = 'clinician_registration' AND reference_id = ? AND revoked_at IS NULL "
         "ORDER BY attested_at DESC LIMIT 1",
         (org, reg["id"]),
     ).fetchone()
-    expired = date.fromisoformat(reg["expires_on"]) < today
-    reason = "registration_expired" if expired else ("awaiting_attestation" if att is None else None)
+    finding = conn.execute(
+        "SELECT id, outcome, recorded_by, recorded_at, checked_on, source_url FROM registration_findings "
+        "WHERE org_id = ? AND registration_id = ? ORDER BY recorded_at DESC, id DESC LIMIT 1",
+        (org, reg["id"]),
+    ).fetchone()
+    if date.fromisoformat(reg["expires_on"]) < today:
+        status, reason = "expired", "registration_expired"
+    elif finding is not None and (att is None or finding["recorded_at"] >= att["attested_at"]):
+        # Fail closed: a finding at least as recent as the attestation wins.
+        status = finding["outcome"]
+        reason = "unable_to_verify" if status == "unable_to_verify" else f"registration_{status}"
+    elif att is None:
+        status, reason = "pending_verification", "awaiting_attestation"
+    elif date.fromisoformat(att["checked_on"]) < reverify_cutoff(today):
+        status, reason = "reverification_due", "reverification_due"
+    else:
+        status, reason = "verified", None
     view = {k: reg[k] for k in ("id", "authority", "registration_number", "scope_code", "expires_on", "submitted_at")}
-    return {"subject": subject, "verified": reason is None, "reason": reason, "registration": view, "attestation": att}
+    return {"subject": subject, "verified": status == "verified", "status": status, "reason": reason,
+            "registration": view, "attestation": att, "finding": finding}
+
+
+def _source(body: dict[str, Any]) -> tuple[str, date]:
+    """Validate the cited public-register entry and check date (attestations and findings)."""
+    source = body.get("source_url")
+    parsed = urlparse(source) if isinstance(source, str) else None
+    if parsed is None or parsed.scheme != "https" or not parsed.hostname or len(source) > 512:
+        raise RegistryInvalidInput("source_url must be the https address of the public register entry.")
+    hosts = approved_hosts()
+    if not hosts and (enforcement_required() or db.hosted_environment()):
+        # Fail closed: without an approved list, any https site could be cited as a register.
+        raise RegistryNotConfigured("Approved public-register hosts are not configured (STN_REGISTER_HOSTS).")
+    if hosts and parsed.hostname.lower() not in hosts:
+        raise RegistryInvalidInput("source_url is not on an approved public register (STN_REGISTER_HOSTS).")
+    checked = _date(body.get("checked_on"), "checked_on")
+    max_age = _days_env(AGE_ENV, 30)
+    if checked > date.today() or checked < date.today() - timedelta(days=max_age):
+        raise RegistryInvalidInput(f"checked_on must be within the last {max_age} days and not in the future.")
+    return source, checked
 
 
 def submit(actor: str, org: str, body: dict[str, Any]) -> dict[str, Any]:
@@ -140,23 +199,7 @@ def my_status(actor: str, org: str) -> dict[str, Any]:
 def attest(actor: str, org: str, registration_id: Any, body: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(registration_id, str) or not _ID.match(registration_id):
         raise RegistryInvalidInput("registration_id is invalid.")
-    source = body.get("source_url")
-    parsed = urlparse(source) if isinstance(source, str) else None
-    if parsed is None or parsed.scheme != "https" or not parsed.hostname or len(source) > 512:
-        raise RegistryInvalidInput("source_url must be the https address of the public register entry.")
-    hosts = approved_hosts()
-    if not hosts and (enforcement_required() or db.hosted_environment()):
-        # Fail closed: without an approved list, any https site could be cited as a register.
-        raise RegistryNotConfigured("Approved public-register hosts are not configured (STN_REGISTER_HOSTS).")
-    if hosts and parsed.hostname.lower() not in hosts:
-        raise RegistryInvalidInput("source_url is not on an approved public register (STN_REGISTER_HOSTS).")
-    checked = _date(body.get("checked_on"), "checked_on")
-    try:
-        max_age = max(1, int(os.getenv(AGE_ENV, "") or 30))
-    except ValueError:
-        max_age = 30
-    if checked > date.today() or checked < date.today() - timedelta(days=max_age):
-        raise RegistryInvalidInput(f"checked_on must be within the last {max_age} days and not in the future.")
+    source, checked = _source(body)
     result: dict[str, Any] | None = None
     with db.transaction() as conn:
         reg = conn.execute(
@@ -172,7 +215,9 @@ def attest(actor: str, org: str, registration_id: Any, body: dict[str, Any]) -> 
             error, outcome = RegistryConflict("This registration has expired."), "rejected_expired"
         elif conn.execute(
                 "SELECT 1 AS x FROM attestations WHERE org_id = ? AND reference_type = 'clinician_registration' "
-                "AND reference_id = ? AND revoked_at IS NULL", (org, reg["id"])).fetchone():
+                "AND reference_id = ? AND revoked_at IS NULL AND checked_on >= ?",
+                (org, reg["id"], reverify_cutoff().isoformat())).fetchone():
+            # A current attestation already exists; one due for re-verification may be replaced.
             error, outcome = RegistryConflict("This registration is already attested."), "rejected_duplicate"
         else:
             error, outcome = None, "ok"
@@ -204,6 +249,74 @@ def revoke(actor: str, org: str, attestation_id: Any) -> dict[str, Any]:
                          (actor, audit.now(), attestation_id))
             result = status_for(conn, org, att["subject"])
         audit.append(conn, actor, "attestation.revoke", "attestation", attestation_id, outcome, org=org)
+    return _finish(error, result)
+
+
+def record_finding(actor: str, org: str, registration_id: Any, body: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(registration_id, str) or not _ID.match(registration_id):
+        raise RegistryInvalidInput("registration_id is invalid.")
+    outcome_code = body.get("outcome")
+    if outcome_code not in FINDING_OUTCOMES:
+        raise RegistryInvalidInput("outcome must be one of: " + ", ".join(FINDING_OUTCOMES) + ".")
+    source, checked = _source(body)
+    result: dict[str, Any] | None = None
+    with db.transaction() as conn:
+        reg = conn.execute(
+            "SELECT * FROM clinician_registrations WHERE id = ? AND org_id = ?", (registration_id, org)
+        ).fetchone()
+        if reg is None:
+            error, outcome = RegistryNotFound(registration_id), "denied_or_missing"
+        elif reg["subject"] == actor:
+            error, outcome = SelfAttestation("You cannot record a finding on your own registration."), "rejected_self"
+        elif _latest(conn, org, reg["subject"])["id"] != reg["id"]:
+            error, outcome = RegistryConflict("A newer registration has been submitted; check that one."), "rejected_superseded"
+        else:
+            error, outcome = None, outcome_code
+            now = audit.now()
+            conn.execute(
+                "INSERT INTO registration_findings (id, org_id, registration_id, subject, outcome, source_url, "
+                "checked_on, recorded_by, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (str(uuid.uuid4()), org, reg["id"], reg["subject"], outcome_code, source, checked.isoformat(),
+                 actor, now),
+            )
+            conn.execute(
+                "UPDATE attestations SET revoked_by = ?, revoked_at = ? WHERE org_id = ? "
+                "AND reference_type = 'clinician_registration' AND reference_id = ? AND revoked_at IS NULL",
+                (actor, now, org, reg["id"]),
+            )
+            result = status_for(conn, org, reg["subject"])
+        audit.append(conn, actor, "registration_finding.record", "clinician_registration", registration_id,
+                     outcome, org=org)
+    return _finish(error, result)
+
+
+def history(actor: str, org: str, subject: Any) -> dict[str, Any]:
+    """Full verification history for one clinician: every registration, attestation and finding."""
+    if not isinstance(subject, str) or not _ID.match(subject):
+        raise RegistryInvalidInput("subject is invalid.")
+    with db.transaction() as conn:
+        regs = conn.execute(
+            "SELECT id, authority, registration_number, scope_code, expires_on, submitted_at FROM "
+            "clinician_registrations WHERE org_id = ? AND subject = ? ORDER BY submitted_at, id", (org, subject)
+        ).fetchall()
+        if not regs:
+            audit.append(conn, actor, "clinician_registration.history", "subject", subject, "denied_or_missing", org=org)
+            error: Exception | None = RegistryNotFound(subject)
+            result: dict[str, Any] | None = None
+        else:
+            atts = conn.execute(
+                "SELECT id, reference_id AS registration_id, attested_by, attested_at, checked_on, source_url, "
+                "revoked_by, revoked_at FROM attestations WHERE org_id = ? AND subject = ? "
+                "AND reference_type = 'clinician_registration' ORDER BY attested_at, id", (org, subject)
+            ).fetchall()
+            findings = conn.execute(
+                "SELECT id, registration_id, outcome, recorded_by, recorded_at, checked_on, source_url FROM "
+                "registration_findings WHERE org_id = ? AND subject = ? ORDER BY recorded_at, id", (org, subject)
+            ).fetchall()
+            error = None
+            result = {"current": status_for(conn, org, subject), "registrations": [dict(r) for r in regs],
+                      "attestations": [dict(a) for a in atts], "findings": [dict(f) for f in findings]}
+            audit.append(conn, actor, "clinician_registration.history", "subject", subject, "ok", org=org)
     return _finish(error, result)
 
 

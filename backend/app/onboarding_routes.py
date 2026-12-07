@@ -151,6 +151,19 @@ async def attest_registration(registration_id: str, request: Request, identity: 
     return _call(reg.attest, identity["sub"], identity["org"], registration_id, body)
 
 
+@router.post("/v1/admin/clinician-registrations/{registration_id}/findings", status_code=status.HTTP_201_CREATED)
+async def record_registration_finding(registration_id: str, request: Request, identity: dict = Depends(admin)) -> dict:
+    """Body: outcome (suspended | cancelled | unable_to_verify), source_url (https public-register entry),
+    checked_on (YYYY-MM-DD). Revokes the current attestation; the clinician loses clinical access."""
+    body = await _payload(request)
+    return _call(reg.record_finding, identity["sub"], identity["org"], registration_id, body)
+
+
+@router.get("/v1/admin/clinicians/{subject}/registration-history")
+def registration_history(subject: str, identity: dict = Depends(admin)) -> dict:
+    return _call(reg.history, identity["sub"], identity["org"], subject)
+
+
 @router.post("/v1/admin/attestations/{attestation_id}/revoke")
 def revoke_attestation(attestation_id: str, identity: dict = Depends(admin)) -> dict:
     return _call(reg.revoke, identity["sub"], identity["org"], attestation_id)
