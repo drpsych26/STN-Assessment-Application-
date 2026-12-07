@@ -11,7 +11,7 @@ PR="$1"
 [[ "$PR" =~ ^[0-9]+$ ]] || fail "PR number must be numeric."
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
-git fetch origin "pull/$PR/head:refs/remotes/origin/pr/$PR"
+git fetch origin "+pull/$PR/head:refs/remotes/origin/pr/$PR"
 WORKDIR="$(mktemp -d)"
 cleanup() { git -C "$ROOT" worktree remove --force "$WORKDIR" >/dev/null 2>&1 || true; rm -rf "$WORKDIR"; }
 trap cleanup EXIT
