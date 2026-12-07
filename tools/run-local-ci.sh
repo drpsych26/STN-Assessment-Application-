@@ -134,6 +134,11 @@ flutter analyze
 flutter test --reporter expanded
 flutter build web --release
 [[ -s build/web/index.html ]] || fail "Flutter web build did not produce build/web/index.html."
+OUTPUT_DIR="$ORIGINAL_ROOT/build/local-ci/${PR_NUMBER:-current}"
+mkdir -p "$OUTPUT_DIR"
+cp -R build/web "$OUTPUT_DIR/web"
+printf 'ref=%s\nflutter=%s\nresult=PASS\n' "$REF" "$FLUTTER_VERSION_LINE" > "$OUTPUT_DIR/result.txt"
 echo "PASS: local STN Flutter web validation, analysis, tests and release build completed."
-echo "Build output: $PROJECT/build/web"
+echo "Build output retained at: $OUTPUT_DIR/web"
+echo "Result record: $OUTPUT_DIR/result.txt"
 echo "This is a local engineering build only; it does not authorise clinical use or deploy to Azure."
