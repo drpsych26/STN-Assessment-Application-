@@ -13,7 +13,7 @@ ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
 git fetch origin "+pull/$PR/head:refs/remotes/origin/pr/$PR"
 WORKDIR="$(mktemp -d)"
-cleanup() { git -C "$ROOT" worktree remove --force "$WORKDIR" >/dev/null 2>&1 || true; rm -rf "$WORKDIR"; }
+cleanup() { cd "$ROOT"; git worktree remove --force "$WORKDIR" >/dev/null 2>&1 || true; rm -rf "$WORKDIR"; }
 trap cleanup EXIT
 git worktree add --detach "$WORKDIR" "refs/remotes/origin/pr/$PR" >/dev/null
 cd "$WORKDIR"
