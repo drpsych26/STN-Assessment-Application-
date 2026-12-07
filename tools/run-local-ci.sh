@@ -38,15 +38,15 @@ git worktree add --detach "$WORKDIR" "$REF" >/dev/null
 cd "$WORKDIR"
 
 FLUTTER_VERSION_OUTPUT="$(flutter --version 2>&1)" || fail "Flutter cannot start. If the error mentions dartdev_aot.dart.snapshot, repair/reinstall the Flutter SDK before continuing."
-FLUTTER_VERSION_LINE="${FLUTTER_VERSION_OUTPUT%%
+FLUTTER_VERSION_LINE="$(printf '%s\\n' "$FLUTTER_VERSION_OUTPUT" | sed -n '1p')"
 echo "Flutter: $FLUTTER_VERSION_LINE"
 echo "$FLUTTER_VERSION_LINE" | grep -q '3.47.9' || fail "This repository's CI pins Flutter 3.47.9. Install/use Flutter 3.47.9 for a comparable result."
 echo "Dart: $(dart --version 2>&1)"
 echo "Node: $(node --version)"
-echo "Python: $(python3 --version)"
+echo "Python: $("${PYTHON}" --version 2>&1)"
 
 if ! "$PYTHON" -c 'import yaml' >/dev/null 2>&1; then
-  fail "PyYAML is required. Install it with: "$PYTHON" -m pip install pyyaml==6.0.2"
+  fail "PyYAML is required. Install it with: ${PYTHON} -m pip install pyyaml==6.0.2"
 fi
 
 echo "=== Static repository checks ==="
@@ -126,8 +126,8 @@ for f in "${FILES[@]}"; do
   mkdir -p "$(dirname "$f")"
   cp "$PATCH_ROOT/$f" "$f"
 done
-python3 "$PATCH_ROOT/apply_assets.py" .
-python3 "$PATCH_ROOT/apply_clinician_api.py" . --variant default
+"${PYTHON}" "$PATCH_ROOT/apply_assets.py" .
+"${PYTHON}" "$PATCH_ROOT/apply_clinician_api.py" . --variant default
 
 echo "=== A-07: check maintained Dart formatting BEFORE formatter can rewrite it ==="
 MAINTAINED=()
@@ -240,8 +240,8 @@ for f in "${FILES[@]}"; do
   mkdir -p "$(dirname "$f")"
   cp "$PATCH_ROOT/$f" "$f"
 done
-python3 "$PATCH_ROOT/apply_assets.py" .
-python3 "$PATCH_ROOT/apply_clinician_api.py" . --variant default
+"${PYTHON}" "$PATCH_ROOT/apply_assets.py" .
+"${PYTHON}" "$PATCH_ROOT/apply_clinician_api.py" . --variant default
 
 echo "=== A-07: check maintained Dart formatting BEFORE formatter can rewrite it ==="
 MAINTAINED=()
