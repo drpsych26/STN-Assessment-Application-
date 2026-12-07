@@ -3,15 +3,40 @@ name: STN verification
 on:
   push:
     branches: [main]
+    paths:
+      - 'flutter/**'
+      - 'implementation-patches/**'
+      - 'assets/**'
+      - 'prototype/**'
+      - 'reference/**'
+      - 'tests/**'
+      - 'tools/**'
+      - '.github/workflows/verification.yml'
   pull_request:
+    paths:
+      - 'flutter/**'
+      - 'implementation-patches/**'
+      - 'assets/**'
+      - 'prototype/**'
+      - 'reference/**'
+      - 'tests/**'
+      - 'tools/**'
+      - '.github/workflows/verification.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# Cancel a superseded run of this workflow on the same PR to save Actions minutes;
+# runs on main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   prototype-static-checks:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.STN_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
     outputs:
       flutter_source_present: ${{ steps.flutter-check.outputs.present }}
     steps:
@@ -102,7 +127,8 @@ jobs:
   flutter-build-tests:
     needs: prototype-static-checks
     if: needs.prototype-static-checks.outputs.flutter_source_present == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.STN_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Restore Flutter v4 source in build job
@@ -215,7 +241,8 @@ jobs:
     # with synthetic placeholder configuration. Nothing here contacts a real service.
     needs: [prototype-static-checks, flutter-build-tests]
     if: always() && needs.prototype-static-checks.outputs.flutter_source_present == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.STN_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2

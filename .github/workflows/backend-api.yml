@@ -14,9 +14,16 @@ on:
 permissions:
   contents: read
 
+# Cancel a superseded run of this workflow on the same PR to save Actions minutes;
+# runs on main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   api-tests:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.STN_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: backend
@@ -36,7 +43,8 @@ jobs:
     # Dependency vulnerabilities (pip-audit, fails on any known vulnerability in the hash-locked set)
     # and static analysis (Bandit, medium+ severity; reviewed findings are in bandit-baseline.json,
     # so only new findings fail).
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.STN_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: backend
@@ -55,7 +63,8 @@ jobs:
         run: bandit -q -r app -ll -b bandit-baseline.json
 
   api-tests-postgres:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.STN_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16
@@ -104,7 +113,8 @@ jobs:
           bash scripts/backup_restore_drill.sh
 
   api-tests-redis:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.STN_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
     services:
       redis:
         image: redis:7
@@ -142,7 +152,8 @@ jobs:
     # Builds the production image and runs it as it will run in Azure: read-only root
     # filesystem, no capabilities, migration role first, then the API as a least-privilege
     # runtime role with auto-migration off. Then scans it; HIGH/CRITICAL with a fix fail.
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.STN_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16

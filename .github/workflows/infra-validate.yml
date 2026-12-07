@@ -20,9 +20,16 @@ on:
 permissions:
   contents: read
 
+# Cancel a superseded run of this workflow on the same PR to save Actions minutes;
+# runs on main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   bicep:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       BICEP_VERSION: v0.49.2
       BICEP_SHA256: 0ab9de90c2493f206f8281bae74f9ee2d5ed3605548dab1adf41fef185e1f7c5
@@ -85,7 +92,8 @@ jobs:
           PY
 
   deploy-workflow-guard:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.STN_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
