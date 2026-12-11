@@ -1,7 +1,7 @@
-# STN execution reconciliation — 8 December 2026
+# STN execution reconciliation — 11 December 2026
 
 **Scope:** `drpsych26/STN-Website` and `drpsych26/e-STN-Whole-Person-Assessment`, plus the source files supplied for this session.  
-**Purpose:** Update the engineering status from the 7 December register using current GitHub repository state and checks completed in this session.  
+**Purpose:** Update the engineering status from the 7 December register using GitHub repository state and follow-up checks completed on 11 December 2026.  
 **Status:** Engineering work may continue in non-production branches. Synthetic data only. This record is not clinical, legal, privacy, security or production approval.
 
 ## 1. Current repository state
@@ -15,8 +15,8 @@
 | Website safety-hours correction | PR #31 merged; current main contains the corrected wording |
 | Website DNS/TLS tracking | Issue #24 is closed. The 7 December master register records DNS, TLS and redirects as tested; this session did not independently reproduce the external network check |
 | App PRs merged since the previous owner-action register | #120, #121, #122 and #124 are merged; #123 is the 7 December execution register |
-| App PRs currently open | #125, #126, #127, #128 and #129 |
-| GitHub Actions | App workflow execution remains blocked before runner allocation by the account payment/spending-limit condition recorded in issue #115 |
+| App PRs currently open | #125, #126, #127, #128, #129, #130 and #131 at the time of this follow-up; #130 is this reconciliation document |
+| GitHub Actions | Reruns on PRs #125, #126, #127, #129 and #131 were accepted but again failed before runner allocation with no recorded steps; see issue #115 |
 
 ## 2. Website checks completed in this session
 
@@ -41,6 +41,7 @@ The current `main` versions of all 11 public HTML pages were fetched from GitHub
 | #127 | Clinician registration re-verification and adverse findings | Open. Human review required. PostgreSQL migration tests, Bandit and pip-audit were not run in the PR's recorded validation. The proposed 365-day re-verification interval is a governance choice requiring owner/clinical approval. |
 | #128 | NZ/Australia jurisdiction-isolation design proposal | Open. Documentation only; not an approved architecture or deployment instruction. Australia service scope, region, recovery and legal/privacy decisions remain open. |
 | #129 | Local CI runner to work around unavailable GitHub Actions | Open draft. Script syntax was inspected, but the PR itself states that end-to-end execution was not performed. Requires Git Bash, Node, Python 3 with PyYAML, Git and Flutter/Dart 3.47.9. |
+| #131 | `actions/setup-node` update from 7.1.0 to 7.2.0 | Open. Both verification and static-quality reruns failed before runner allocation; no code test result is available. |
 
 The app repository's current production gate remains **NOT CLINICALLY SIGNED OFF · NOT CLIENT READY · PRODUCTION GO-LIVE NOT AUTHORISED**. The repository records 0 of 37 governance, clinical, legal, privacy, security and operational instruments as fully signed and evidence-verified. The Director's separate statement that confidential approvals are held externally is recorded as owner-attested; the underlying documents have not been independently verified in the repository.
 
@@ -76,3 +77,14 @@ This is a syntax-only check. It does not establish functional correctness, clini
 ## 8. Release boundary
 
 No production deployment, identifiable client health-information processing, live participant onboarding or clinical use is authorised by this reconciliation. Engineering progress, local test results and successful website deployment do not constitute clinical approval or a production go-live decision.
+
+
+## 9. Follow-up verification — 11 December 2026
+
+- The infrastructure repository PR #4 (owner-reported confidential external authorisation instruction) was squash-merged successfully. Infrastructure repository main now points to commit `3a81fca0785b24386a15872d075700eeaaf83b47`.
+- Website repository main remains at `e190f71225d3066623c0216d4a56707bf4f29937`. The latest Pages deployment run inspected (run 47824765421) completed successfully. This confirms the GitHub Pages workflow, not live DNS, TLS, contact-form delivery or operational readiness.
+- Assessment repository main remains at `65d878273035717a766906f0c2dd1dac7cd6e8ef`.
+- GitHub Actions rerun requests were accepted for failed runs associated with PRs #125, #126, #127, #129 and #131. Replacement jobs again ended as failures without runner steps; the PR #131 verification and static-quality runs were also pre-runner failures and the dependent Flutter jobs were skipped. These are infrastructure/account-level execution failures, not test failures or passes.
+- A follow-up was posted to issue #115 recording the rerun evidence and requesting resolution of the GitHub account billing/payment or Actions spending-limit restriction. The account owner must resolve this in GitHub billing/settings; this connector cannot change the account's payment method or spending limit.
+- No application-code PR was merged. PR #125, #126, #127, #129 and #131 remain unverified until actual runner steps and logs are available. PR #128 remains an architecture proposal. The documentation-only PR #130 is updated by this follow-up; it does not authorise production use.
+- The app's production gate remains unchanged: synthetic data and non-production environments only. Azure resources were not provisioned; no cloud credentials or subscription were available. No live clinical or client-data deployment was attempted.
