@@ -35,7 +35,7 @@ concurrency:
 
 jobs:
   prototype-static-checks:
-    runs-on: ${{ vars.STN_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
       flutter_source_present: ${{ steps.flutter-check.outputs.present }}
@@ -127,7 +127,7 @@ jobs:
   flutter-build-tests:
     needs: prototype-static-checks
     if: needs.prototype-static-checks.outputs.flutter_source_present == 'true'
-    runs-on: ${{ vars.STN_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -241,7 +241,7 @@ jobs:
     # with synthetic placeholder configuration. Nothing here contacts a real service.
     needs: [prototype-static-checks, flutter-build-tests]
     if: always() && needs.prototype-static-checks.outputs.flutter_source_present == 'true'
-    runs-on: ${{ vars.STN_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
