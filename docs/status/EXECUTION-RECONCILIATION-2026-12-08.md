@@ -1,6 +1,6 @@
 # STN execution reconciliation — 11 December 2026
 
-**Scope:** `drpsych26/STN-Website` and `drpsych26/e-STN-Whole-Person-Assessment`, plus the source files supplied for this session.  
+**Scope:** `drpsych26/STN-Website` and `drpsych26/STN-Assessment-Application-`, plus the source files supplied for this session.  
 **Purpose:** Update the engineering status from the 7 December register using GitHub repository state and follow-up checks completed on 11 December 2026.  
 **Status:** Engineering work may continue in non-production branches. Synthetic data only. This record is not clinical, legal, privacy, security or production approval.
 
@@ -10,7 +10,7 @@
 |---|---|
 | Website repository | `drpsych26/STN-Website`, public, default branch `main` |
 | Website main head inspected | `e190f71225d3066623c0216d4a56707bf4f29937` |
-| App repository | `drpsych26/e-STN-Whole-Person-Assessment`, private, default branch `main` |
+| App repository | `drpsych26/STN-Assessment-Application-`, public (renamed canonical repository; visibility intentionally changed by the Director), default branch `main` |
 | App main head inspected | `65d878273035717a766906f0c2dd1dac7cd6e8ef` |
 | Website safety-hours correction | PR #31 merged; current main contains the corrected wording |
 | Website DNS/TLS tracking | Issue #24 is closed. The 7 December master register records DNS, TLS and redirects as tested; this session did not independently reproduce the external network check |
