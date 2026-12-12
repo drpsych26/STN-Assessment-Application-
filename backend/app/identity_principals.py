@@ -51,6 +51,7 @@ SUBJECT_COLUMNS: dict[str, tuple[str, ...]] = {
     "client_acknowledgements": ("subject",),
     "clinician_registrations": ("subject",),
     "attestations": ("subject", "attested_by", "revoked_by"),
+    "registration_findings": ("subject", "recorded_by"),
     "notification_outbox": ("recipient_sub",),
     "notification_preferences": ("subject",),
 }
