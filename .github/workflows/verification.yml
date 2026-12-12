@@ -193,6 +193,14 @@ jobs:
             python3 "$patch_root/apply_assets.py" .
             # Clinician API code in its default (offline) form: no new dependency.
             python3 "$patch_root/apply_clinician_api.py" . --variant default
+            # Check maintained sources before formatting; checking afterwards masks drift.
+            maintained=()
+            while IFS= read -r f; do
+              [ -f "$f" ] && maintained+=("$f")
+            done < <(cd "$patch_root" && find lib test -name '*.dart' | sort)
+            test "${#maintained[@]}" -gt 0
+            echo "Checking ${#maintained[@]} maintained Dart files"
+            dart format --output=none --set-exit-if-changed "${maintained[@]}"
             flutter pub get
             dart format lib test
             dart format --output=none --set-exit-if-changed lib test
