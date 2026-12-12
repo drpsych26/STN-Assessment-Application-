@@ -13,16 +13,28 @@
     return node;
   }
 
+  // A region preference can reveal that someone opened crisis support. Keep it
+  // only for the current tab, never across browser sessions.
   function rememberedRegion() {
-    try { return window.localStorage.getItem(STORAGE_KEY); } catch (e) { return null; }  // region only, never personal data
+    try { return window.sessionStorage.getItem(STORAGE_KEY); } catch (e) { return null; }
   }
 
   function remember(regionId) {
-    try { window.localStorage.setItem(STORAGE_KEY, regionId || ''); } catch (e) { /* storage unavailable: fine */ }
+    try {
+      if (regionId) window.sessionStorage.setItem(STORAGE_KEY, regionId);
+      else window.sessionStorage.removeItem(STORAGE_KEY);
+    } catch (e) { /* storage unavailable: fine */ }
+  }
+
+  // Remove the old persistent preference left by earlier versions. Never read
+  // or migrate it into session storage.
+  function clearLegacyRegion() {
+    try { window.localStorage.removeItem(STORAGE_KEY); } catch (e) { /* storage unavailable: fine */ }
   }
 
   class STNCrisisPanel extends HTMLElement {
     connectedCallback() {
+      clearLegacyRegion();
       this.render(this.getAttribute('region') || rememberedRegion() || null);
     }
 

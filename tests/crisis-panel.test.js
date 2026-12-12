@@ -51,6 +51,14 @@ assert.throws(() => buildModel({ schema: 'other' }, null));
 // 6. Component source: no innerHTML and no inline handlers (CSP script-src 'self').
 const component = fs.readFileSync(path.join(dir, 'stn-crisis-panel.js'), 'utf8');
 assert.doesNotMatch(component, /innerHTML|outerHTML|insertAdjacentHTML|eval\(|new Function/);
+assert.match(component, /window\.sessionStorage\.getItem\(STORAGE_KEY\)/,
+  'Region preference must be scoped to the current tab');
+assert.match(component, /window\.sessionStorage\.setItem\(STORAGE_KEY/,
+  'Region selection must not persist beyond the current tab');
+assert.doesNotMatch(component, /window\.localStorage\.(getItem|setItem)/,
+  'Crisis panel must not read or write a persistent browser preference');
+assert.match(component, /window\.localStorage\.removeItem\(STORAGE_KEY\)/,
+  'Legacy persistent region preference must be removed on load');
 const demo = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
 assert.doesNotMatch(demo, /\son[a-z]+=/i, 'No inline event handlers');
 assert.doesNotMatch(demo, /<script>(?!\s*<\/script>)/, 'No inline scripts');

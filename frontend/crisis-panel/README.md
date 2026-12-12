@@ -15,7 +15,7 @@ A dependency-free web component, `<stn-crisis-panel>`, for the client portal and
 ```
 
 - Works under `script-src 'self'` (no inline scripts or handlers, no `innerHTML`). See `index.html`.
-- The data is bundled, so the panel never waits on the API. It remembers only the chosen **region** in this browser; nothing personal is stored.
+- The data is bundled, so the panel never waits on the API. The chosen **region** is kept in per-tab `sessionStorage` and clears when the tab closes. On load, the panel deletes the legacy persistent `localStorage` preference; it never reads or migrates that value.
 - It says plainly that STN is not an emergency service, that messages are not monitored around the clock, and that sending one does not contact emergency services.
 
 ## Changing contact details
