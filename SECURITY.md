@@ -15,14 +15,15 @@ Please report security issues **privately**: either through GitHub's private vul
 
 We will acknowledge reports as soon as practicable. This is a pre-release, non-live codebase: there is no production system holding client data.
 
-## Repository visibility and historical exposure — 1 December 2026
+## Repository visibility and historical exposure — 12 December 2026
 
-- **Current verified repository visibility:** PRIVATE. The repository metadata was checked on 1 December 2026.
-- The 25 November 2026 exposure note below is retained as a historical record; its statement that the repository is "currently public" is no longer current.
-- Changing visibility to private does not erase the period of public availability, remove prior Git history, or guarantee removal of third-party caches, forks, clones or downloaded copies.
+- **Current verified repository visibility:** PUBLIC. The repository metadata was checked on 12 December 2026. This contradicts the private-repository requirement above and must be corrected by an owner with repository-settings access.
+- The 1 December 2026 note incorrectly recorded the repository as private. It has been superseded by this current metadata check.
+- Change the assessment repository to PRIVATE in GitHub Settings → General → Danger Zone → Change repository visibility. Confirm the effects before proceeding. The separate public STN website repository does not depend on this application repository.
+- Changing visibility to private does not erase the period of public availability, remove prior Git history, or guarantee removal of third-party caches, forks, clones or downloaded copies. Public forks are not made private automatically.
 - The historical note identified five files under `reference/source-html/` containing wording for ASRS-5, PCL-5, DAST-10 and C-SSRS. Their licensing/permission status must be checked against the controlled instrument register before any redistribution or restoration to a public repository.
 - The historical 25 November automated scan reported no secrets, key files, real client identifiers, real email addresses or phone numbers on `main` or open PR branches at that time. This is a dated scan result, not a current security certification.
-- Follow-up work: retain the repository as private; review access and collaborator permissions; assess any prior forks/clones or public copies where technically possible; and obtain a current secret/dependency scan against the exact release candidate.
+- Follow-up work: change visibility to private; review access and collaborator permissions; assess any prior forks/clones or public copies where technically possible; and obtain a current secret/dependency scan against the exact release candidate.
 
 ## Known exposure (25 November 2026) — historical
 
