@@ -30,7 +30,7 @@ permissions:
 
 jobs:
   android-build:
-    runs-on: ${{ vars.STN_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
       contents: read
@@ -257,7 +257,7 @@ jobs:
     # Settings > Environments so every draft needs a second approval.
     if: inputs.create_draft_release
     needs: android-build
-    runs-on: ${{ vars.STN_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: android-release
     permissions:
